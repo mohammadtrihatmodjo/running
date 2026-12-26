@@ -269,8 +269,13 @@ export default function App() {
   return (
     <div
       className={`min-h-screen transition-colors ${
-        hc ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
+        hc
+          ? 'bg-slate-950 text-white'
+          : user && !activeRace
+          ? 'bg-cover bg-center bg-fixed text-slate-900'
+          : 'bg-slate-50 text-slate-900'
       }`}
+      style={!hc && user && !activeRace ? { backgroundImage: "url('/login-bg.jpg')" } : undefined}
     >
       {/* Top Bar Contract: 3 zones separated cleanly */}
       <header
@@ -517,7 +522,9 @@ export default function App() {
           ) : (
             /* Authenticated Lobby + Customization */
             <>
-              {/* Runner Stats Strip */}
+              {lobbyTab === 'lobby' && (
+                <>
+                  {/* Runner Stats Strip */}
               <section
                 aria-label="Ringkasan Prestasi Pelari"
                 className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
@@ -616,10 +623,19 @@ export default function App() {
 
                 {/* Subject Filter Tabs */}
                 <div className="mb-6">
-                  <p className="text-sm font-semibold mb-2">Pilih Materi Ujian:</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                    {SUBJECT_OPTIONS.map((s) => {
+                  <p className="text-sm font-bold mb-2.5">Pilih Materi Ujian:</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    {SUBJECT_OPTIONS.map((s, idx) => {
                       const active = selectedSubject === s.id;
+                      const gradients = [
+                        'from-sky-500 to-blue-600',
+                        'from-rose-500 to-red-600',
+                        'from-cyan-500 to-teal-600',
+                        'from-emerald-500 to-green-600',
+                        'from-amber-500 to-orange-600',
+                        'from-indigo-500 to-slate-700',
+                      ];
+                      const grad = gradients[idx % gradients.length];
                       return (
                         <button
                           key={s.id}
@@ -628,19 +644,21 @@ export default function App() {
                             setSelectedSubject(s.id);
                             triggerHaptic('tap', accessibility.vibrationEnabled);
                           }}
-                          className={`flex flex-col items-start p-3 rounded-xl border text-left transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-sky-600 text-white border-sky-700 shadow-sm'
-                              : hc
-                              ? 'bg-slate-950 text-white border-slate-700 hover:border-amber-400'
-                              : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-sky-50'
+                          className={`flex flex-col items-start p-3.5 rounded-2xl border text-left transition-all cursor-pointer shadow-sm hover:-translate-y-0.5 ${
+                            hc
+                              ? active
+                                ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                : 'bg-slate-950 text-white border-slate-700 hover:border-amber-400'
+                              : active
+                              ? `bg-gradient-to-br ${grad} text-white border-white/60 ring-4 ring-sky-300/60 shadow-lg scale-[1.02]`
+                              : `bg-gradient-to-br ${grad} text-white/95 border-white/20 opacity-85 hover:opacity-100`
                           }`}
                         >
-                          <span className="text-xl mb-1" aria-hidden="true">
+                          <span className="text-2xl mb-1.5 drop-shadow-sm" aria-hidden="true">
                             {s.icon}
                           </span>
-                          <span className="text-sm font-bold leading-tight">{s.label}</span>
-                          <span className="text-xs opacity-80 mt-0.5">{s.topic}</span>
+                          <span className="text-sm font-extrabold leading-tight">{s.label}</span>
+                          <span className="text-[11px] opacity-90 mt-0.5">{s.topic}</span>
                         </button>
                       );
                     })}
@@ -649,13 +667,20 @@ export default function App() {
 
                 {/* Location Selector (4 3D Environments) */}
                 <div className="mb-6">
-                  <p className="text-sm font-semibold mb-2 flex items-center gap-1.5">
+                  <p className="text-sm font-bold mb-2.5 flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-sky-600" aria-hidden="true" />
                     <span>Pilih Lokasi Lintasan 3D:</span>
                   </p>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    {LOCATION_OPTIONS.map((loc) => {
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {LOCATION_OPTIONS.map((loc, idx) => {
                       const active = selectedLocation === loc.id;
+                      const locGradients = [
+                        'from-emerald-500 to-teal-600',
+                        'from-indigo-500 to-blue-600',
+                        'from-amber-400 to-orange-500',
+                        'from-cyan-500 to-sky-600',
+                      ];
+                      const locGrad = locGradients[idx % locGradients.length];
                       return (
                         <button
                           key={loc.id}
@@ -664,19 +689,21 @@ export default function App() {
                             setSelectedLocation(loc.id);
                             triggerHaptic('tap', accessibility.vibrationEnabled);
                           }}
-                          className={`flex flex-col items-start p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                              : hc
-                              ? 'bg-slate-950 text-white border-slate-700 hover:border-amber-400'
-                              : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-emerald-50'
+                          className={`flex flex-col items-start p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-sm hover:-translate-y-0.5 ${
+                            hc
+                              ? active
+                                ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                : 'bg-slate-950 text-white border-slate-700 hover:border-amber-400'
+                              : active
+                              ? `bg-gradient-to-br ${locGrad} text-white border-white/60 ring-4 ring-emerald-300/60 shadow-lg scale-[1.02]`
+                              : 'bg-white/90 text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/60'
                           }`}
                         >
-                          <span className="text-2xl mb-1" aria-hidden="true">
+                          <span className="text-2xl mb-1.5" aria-hidden="true">
                             {loc.emoji}
                           </span>
-                          <span className="text-sm font-bold leading-tight">{loc.label}</span>
-                          <span className="text-xs opacity-80 mt-0.5 leading-snug">{loc.desc}</span>
+                          <span className="text-sm font-extrabold leading-tight">{loc.label}</span>
+                          <span className="text-xs opacity-85 mt-0.5 leading-snug">{loc.desc}</span>
                         </button>
                       );
                     })}
@@ -839,8 +866,11 @@ export default function App() {
                   </div>
                 </div>
               </section>
+              </>
+              )}
 
               {/* 3D Character Customization Studio (P1 & P2 Switcher) */}
+              {lobbyTab === 'character' && (
               <div id="kustomisasi" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div
@@ -903,6 +933,7 @@ export default function App() {
                   accessibility={accessibility}
                 />
               </div>
+              )}
             </>
           )}
         </main>
