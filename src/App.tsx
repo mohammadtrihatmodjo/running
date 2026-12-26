@@ -278,6 +278,7 @@ export default function App() {
       style={!hc && user && !activeRace ? { backgroundImage: "url('/login-bg.jpg')" } : undefined}
     >
       {/* Top Bar Contract: 3 zones separated cleanly */}
+      {activeRace && (
       <header
         className={`sticky top-0 z-40 h-16 border-b px-4 sm:px-6 flex items-center justify-between gap-8 ${
           hc
@@ -332,6 +333,8 @@ export default function App() {
             </>
           )}
         </nav>
+      </header>
+      )}
 
       {user && !activeRace && (
         <LobbyHeader
