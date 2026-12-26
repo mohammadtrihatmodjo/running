@@ -187,7 +187,9 @@ service cloud.firestore {
     // --- Collection: /races/{raceId} ---
     match /races/{raceId} {
       function isParticipant() {
-        return existing().hostUid == request.auth.uid || existing().guestUid == request.auth.uid;
+        return existing().hostUid == request.auth.uid
+          || existing().guestUid == request.auth.uid
+          || ('playerUids' in existing() && request.auth.uid in existing().playerUids);
       }
 
       allow get: if isSignedIn() && isValidRoomId(raceId);
@@ -215,14 +217,13 @@ service cloud.firestore {
         && incoming().questionIds == existing().questionIds
         && incoming().createdAt == existing().createdAt
         && (
-          // Action 1: Guest joins an open waiting room
+          // Action 1: Guest joins an open waiting room (up to 4 players)
           (
             existing().status == 'waiting'
-            && (!('guestUid' in existing()) || existing().guestUid == null)
             && existing().hostUid != request.auth.uid
-            && incoming().guestUid == request.auth.uid
+            && (!('playerUids' in existing()) || existing().playerUids.size() < 4)
             && incoming().status == 'waiting'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestName', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestName', 'playerUids', 'updatedAt'])
           )
           ||
           // Action 2: Host starts countdown or race
