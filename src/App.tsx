@@ -385,9 +385,9 @@ export default function App() {
       ) : (
         <main id="top" className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
           {/* Accessibility & Haptics Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <HapticBanner settings={accessibility} onChange={setAccessibility} />
-            {user && (
+          {user && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <HapticBanner settings={accessibility} onChange={setAccessibility} />
               <div className="flex items-center gap-2 md:hidden">
                 <button
                   type="button"
@@ -409,8 +409,8 @@ export default function App() {
                   <span>Papan Skor</span>
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {errorMsg && (
             <div
@@ -428,18 +428,26 @@ export default function App() {
           ) : !user ? (
             /* Welcome Gate before Google Sign-In */
             <section
-              className="relative overflow-hidden rounded-3xl border border-white/60 shadow-xl min-h-[560px] flex items-center justify-end p-4 sm:p-8 lg:p-10 bg-cover bg-center"
+              className="fixed inset-0 z-40 overflow-y-auto flex items-center justify-center lg:justify-end p-4 sm:p-8 lg:p-12 bg-cover bg-center"
               style={{ backgroundImage: "url('/login-bg.jpg')" }}
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-sky-950/15 via-transparent to-slate-900/25 pointer-events-none" />
+              <div className="fixed inset-0 bg-gradient-to-r from-sky-950/15 via-transparent to-slate-900/25 pointer-events-none" />
 
               <div
-                className={`relative z-10 w-full max-w-md rounded-3xl border-2 p-6 sm:p-7 shadow-2xl backdrop-blur-md ${
+                className={`relative z-10 w-full max-w-md rounded-3xl border-2 p-6 sm:p-7 shadow-2xl backdrop-blur-md my-auto ${
                   hc
                     ? 'bg-slate-900/95 border-amber-400 text-white'
                     : 'bg-white/88 border-white/90 text-slate-800'
                 }`}
               >
+                {errorMsg && (
+                  <div
+                    role="alert"
+                    className="mb-4 rounded-2xl border border-rose-300 bg-rose-50 text-rose-900 px-3.5 py-2.5 text-xs font-semibold"
+                  >
+                    {errorMsg}
+                  </div>
+                )}
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-center tracking-tight mb-5">
                   MASUK KE GAME
                 </h1>
