@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   ArrowRight,
@@ -65,6 +65,55 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [lobbyTab, setLobbyTab] = useState<LobbyTab>('lobby');
+  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const raceBgmRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (!raceBgmRef.current) {
+      const audio = new Audio('/race-bgm.mp3');
+      audio.loop = true;
+      audio.volume = 0.35;
+      raceBgmRef.current = audio;
+    }
+    const audio = raceBgmRef.current;
+    const shouldPlay = accessibility.soundEnabled && Boolean(activeRace);
+    if (shouldPlay) {
+      const tryPlay = () => {
+        void audio.play().catch(() => {});
+      };
+      tryPlay();
+      window.addEventListener('pointerdown', tryPlay, { once: true });
+      return () => window.removeEventListener('pointerdown', tryPlay);
+    } else {
+      audio.pause();
+      if (!activeRace) audio.currentTime = 0;
+    }
+  }, [accessibility.soundEnabled, activeRace]);
+
+  useEffect(() => {
+    if (!bgmRef.current) {
+      const audio = new Audio('/lobby-bgm.mp3');
+      audio.loop = true;
+      audio.volume = 0.35;
+      bgmRef.current = audio;
+    }
+    const audio = bgmRef.current;
+    const shouldPlay =
+      accessibility.soundEnabled &&
+      !activeRace &&
+      (!user || lobbyTab === 'character');
+
+    if (shouldPlay) {
+      const tryPlay = () => {
+        void audio.play().catch(() => {});
+      };
+      tryPlay();
+      window.addEventListener('pointerdown', tryPlay, { once: true });
+      return () => window.removeEventListener('pointerdown', tryPlay);
+    } else {
+      audio.pause();
+    }
+  }, [accessibility.soundEnabled, activeRace, user, lobbyTab]);
   const [avatar, setAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
   const [p2Avatar, setP2Avatar] = useState<AvatarConfig>(DEFAULT_P2_AVATAR);
   const [editingPlayer, setEditingPlayer] = useState<1 | 2>(1);
