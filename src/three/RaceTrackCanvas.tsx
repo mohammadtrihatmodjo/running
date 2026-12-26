@@ -42,7 +42,7 @@ interface RaceTrackCanvasProps {
   opponentBoosting?: boolean;
 }
 
-const TRACK_LENGTH = 560;
+const TRACK_LENGTH = 920;
 const GATE_POSITIONS = [-62, -124, -186, -248, -310, -372, -434, -496];
 const FINISH_Z = -558;
 
