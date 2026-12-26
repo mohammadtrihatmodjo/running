@@ -809,7 +809,7 @@ export default function App() {
                     <div>
                       <h2 className="font-display text-lg font-bold flex items-center gap-2">
                         <PlusCircle className="w-5 h-5 text-sky-600" aria-hidden="true" />
-                        <span>Buat Ruang Duel Online (2 Perangkat)</span>
+                        <span>Buat Ruang Duel Online (Maks. 4 Pemain)</span>
                       </h2>
                       <p className="text-xs opacity-80 mt-1 leading-relaxed">
                         Dapatkan kode ruang unik untuk beradu cepat menjawab 8 soal berbeda bersama
