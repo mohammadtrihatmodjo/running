@@ -1,0 +1,318 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe student runner profile with avatar customization and aggregate stats (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "characterType": {
+          "type": "string",
+          "enum": ["girl", "boy", "animal", "car"]
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accessory": {
+          "type": "string",
+          "enum": ["none", "crown", "glasses", "cape", "cap"]
+        },
+        "totalWins": {
+          "type": "number"
+        },
+        "totalCoins": {
+          "type": "number"
+        },
+        "bestScore": {
+          "type": "number"
+        },
+        "gamesPlayed": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "characterType",
+        "primaryColor",
+        "accentColor",
+        "accessory",
+        "totalWins",
+        "totalCoins",
+        "bestScore",
+        "gamesPlayed",
+        "updatedAt"
+      ]
+    },
+    "RaceRoom": {
+      "title": "RaceRoom",
+      "description": "Real-time 2-player 3D running assessment room state.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "guestUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "guestName": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["all", "bahasa_indonesia", "matematika", "ipa", "ips", "pancasila"]
+        },
+        "location": {
+          "type": "string",
+          "enum": ["track", "city", "beach", "mountain"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "countdown", "racing", "finished"]
+        },
+        "questionIds": {
+          "type": "array"
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "subject",
+        "location",
+        "status",
+        "questionIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RacePlayer": {
+      "title": "RacePlayer",
+      "description": "Individual player live state inside a 2-player race room for lock-free low-latency sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "raceId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host", "guest"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "characterType": {
+          "type": "string",
+          "enum": ["girl", "boy", "animal", "car"]
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accessory": {
+          "type": "string",
+          "enum": ["none", "crown", "glasses", "cape", "cap"]
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "questionIndex": {
+          "type": "number"
+        },
+        "trackProgress": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "coins": {
+          "type": "number"
+        },
+        "streak": {
+          "type": "number"
+        },
+        "boostActive": {
+          "type": "boolean"
+        },
+        "lastAction": {
+          "type": "string",
+          "enum": ["idle", "correct", "wrong", "boost", "coin", "slipped", "finished"]
+        },
+        "finishedAtMs": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "raceId",
+        "role",
+        "displayName",
+        "characterType",
+        "primaryColor",
+        "accentColor",
+        "accessory",
+        "ready",
+        "questionIndex",
+        "trackProgress",
+        "score",
+        "coins",
+        "streak",
+        "boostActive",
+        "lastAction",
+        "finishedAtMs",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Competitive scoreboard record after finishing an 8-question 3D race.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "characterType": {
+          "type": "string",
+          "enum": ["girl", "boy", "animal", "car"]
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "score": {
+          "type": "number"
+        },
+        "coins": {
+          "type": "number"
+        },
+        "correctCount": {
+          "type": "number"
+        },
+        "elapsedMs": {
+          "type": "number"
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["all", "bahasa_indonesia", "matematika", "ipa", "ips", "pancasila"]
+        },
+        "isWin": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["duel", "solo"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "characterType",
+        "primaryColor",
+        "score",
+        "coins",
+        "correctCount",
+        "elapsedMs",
+        "subject",
+        "isWin",
+        "mode",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Student runner public profile and customization preferences."
+    },
+    "/races/{raceId}": {
+      "schema": { "$ref": "#/entities/RaceRoom" },
+      "description": "Real-time 2-player race room document."
+    },
+    "/races/{raceId}/players/{playerUid}": {
+      "schema": { "$ref": "#/entities/RacePlayer" },
+      "description": "Real-time player progress and customization inside a race room."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Competitive leaderboard entries."
+    }
+  }
+}

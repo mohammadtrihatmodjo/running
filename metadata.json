@@ -1,0 +1,8 @@
+{
+  "name": "Lari Pintar 3D SMPLB",
+  "description": "Asesmen game lari 3D dua pemain real-time ramah tunarungu SMPLB dengan soal Bahasa Indonesia, Matematika, IPA, IPS, dan Pendidikan Pancasila, kustomisasi karakter 3D, koin, booster kecepatan, notifikasi getaran, serta papan skor Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
