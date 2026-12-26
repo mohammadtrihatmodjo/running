@@ -19,6 +19,7 @@ import {
 import CustomizationStudio from './components/CustomizationStudio';
 import HapticBanner from './components/HapticBanner';
 import LeaderboardModal from './components/LeaderboardModal';
+import { LobbyHeader, type LobbyTab } from './components/LobbyHeader';
 import RaceArena from './components/RaceArena';
 import TutorialModal from './components/TutorialModal';
 import { LOCATION_OPTIONS, SUBJECT_OPTIONS } from './data/questions';
@@ -63,6 +64,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [lobbyTab, setLobbyTab] = useState<LobbyTab>('lobby');
   const [avatar, setAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
   const [p2Avatar, setP2Avatar] = useState<AvatarConfig>(DEFAULT_P2_AVATAR);
   const [editingPlayer, setEditingPlayer] = useState<1 | 2>(1);
@@ -326,33 +328,20 @@ export default function App() {
           )}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
-          {user ? (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                hc
-                  ? 'border-amber-400 text-amber-300 hover:bg-slate-900'
-                  : 'border-slate-300 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-              <span>Keluar</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleLogin}
-              disabled={busyAction}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-            >
-              <LogIn className="w-4 h-4" aria-hidden="true" />
-              <span>Masuk Google</span>
-            </button>
-          )}
-        </div>
-      </header>
+      {user && !activeRace && (
+        <LobbyHeader
+          activeTab={lobbyTab}
+          onTabChange={setLobbyTab}
+          onOpenTutorial={() => {
+            unlockAudio();
+            setShowTutorial(true);
+          }}
+          onOpenLeaderboard={() => setShowLeaderboard(true)}
+          onLogout={handleLogout}
+          totalCoins={profile?.totalCoins ?? 0}
+          highContrast={hc}
+        />
+      )}
 
       {/* Active 3D Race Arena */}
       {user && activeRace ? (
