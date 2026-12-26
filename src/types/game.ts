@@ -57,6 +57,8 @@ export interface RaceRoom {
   hostName: string;
   guestUid: string | null;
   guestName: string | null;
+  playerUids?: string[];
+  maxPlayers?: number;
   subject: SubjectId;
   location: LocationId;
   status: RaceStatus;
