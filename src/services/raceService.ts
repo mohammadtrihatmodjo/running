@@ -119,6 +119,8 @@ export async function createRaceRoom(
       hostName: cleanName,
       guestUid: null,
       guestName: null,
+      playerUids: [user.uid],
+      maxPlayers: 4,
       subject,
       location,
       status: 'waiting',
@@ -176,11 +178,13 @@ export async function joinRaceRoom(
     }
 
     const room = snap.data() as RaceRoom;
-    if (room.hostUid === user.uid) {
+    const currentUids = room.playerUids ?? (room.guestUid ? [room.hostUid, room.guestUid] : [room.hostUid]);
+    const maxP = room.maxPlayers ?? 4;
+    if (currentUids.includes(user.uid)) {
       return roomCode;
     }
-    if (room.guestUid && room.guestUid !== user.uid) {
-      throw new Error('Ruang lomba ini sudah penuh (2 pemain).');
+    if (currentUids.length >= maxP) {
+      throw new Error(`Ruang lomba ini sudah penuh (maksimal ${maxP} pemain).`);
     }
     if (room.status !== 'waiting') {
       throw new Error('Lomba di ruang ini sudah dimulai atau selesai.');
@@ -188,8 +192,8 @@ export async function joinRaceRoom(
 
     const cleanName = sanitizeDisplayName(avatar.displayName);
     await updateDoc(roomRef, {
-      guestUid: user.uid,
-      guestName: cleanName,
+      ...(room.guestUid ? {} : { guestUid: user.uid, guestName: cleanName }),
+      playerUids: [...currentUids, user.uid],
       updatedAt: serverTimestamp(),
     });
 
@@ -236,7 +240,7 @@ export function subscribeWaitingRooms(callback: (rooms: RaceRoom[]) => void): ()
     (snapshot) => {
       const rooms = snapshot.docs
         .map((d) => d.data() as RaceRoom)
-        .filter((r) => !r.guestUid);
+        .filter((r) => (r.playerUids?.length ?? (r.guestUid ? 2 : 1)) < (r.maxPlayers ?? 4));
       callback(rooms);
     },
     (error) => {
