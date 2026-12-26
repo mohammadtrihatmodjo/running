@@ -67,6 +67,30 @@ export default function App() {
   const [lobbyTab, setLobbyTab] = useState<LobbyTab>('lobby');
   const bgmRef = useRef<HTMLAudioElement | null>(null);
   const raceBgmRef = useRef<HTMLAudioElement | null>(null);
+  const [avatar, setAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
+  const [p2Avatar, setP2Avatar] = useState<AvatarConfig>(DEFAULT_P2_AVATAR);
+  const [editingPlayer, setEditingPlayer] = useState<1 | 2>(1);
+
+  const [selectedSubject, setSelectedSubject] = useState<SubjectId>('all');
+  const [selectedLocation, setSelectedLocation] = useState<LocationId>('track');
+  const [joinCode, setJoinCode] = useState('');
+  const [waitingRooms, setWaitingRooms] = useState<RaceRoom[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+
+  const [activeRace, setActiveRace] = useState<ActiveRaceSession>(null);
+  const [busyAction, setBusyAction] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [accessibility, setAccessibility] = useState<AccessibilitySettings>({
+    highContrast: false,
+    largeText: false,
+    vibrationEnabled: true,
+    soundEnabled: true,
+  });
 
   useEffect(() => {
     if (!raceBgmRef.current) {
@@ -114,30 +138,6 @@ export default function App() {
       audio.pause();
     }
   }, [accessibility.soundEnabled, activeRace, user, lobbyTab]);
-  const [avatar, setAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
-  const [p2Avatar, setP2Avatar] = useState<AvatarConfig>(DEFAULT_P2_AVATAR);
-  const [editingPlayer, setEditingPlayer] = useState<1 | 2>(1);
-
-  const [selectedSubject, setSelectedSubject] = useState<SubjectId>('all');
-  const [selectedLocation, setSelectedLocation] = useState<LocationId>('track');
-  const [joinCode, setJoinCode] = useState('');
-  const [waitingRooms, setWaitingRooms] = useState<RaceRoom[]>([]);
-  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-  const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [showTutorial, setShowTutorial] = useState(false);
-
-  const [activeRace, setActiveRace] = useState<ActiveRaceSession>(null);
-  const [busyAction, setBusyAction] = useState(false);
-  const [savingAvatar, setSavingAvatar] = useState(false);
-  const [savedToast, setSavedToast] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const [accessibility, setAccessibility] = useState<AccessibilitySettings>({
-    highContrast: false,
-    largeText: false,
-    vibrationEnabled: true,
-    soundEnabled: true,
-  });
 
   // Listen to Firebase Auth state
   useEffect(() => {
