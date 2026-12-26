@@ -428,82 +428,92 @@ export default function App() {
           ) : !user ? (
             /* Welcome Gate before Google Sign-In */
             <section
-              className={`rounded-2xl border p-6 sm:p-10 shadow-sm ${
-                hc ? 'bg-slate-900 border-amber-400' : 'bg-white border-slate-200'
-              }`}
+              className="relative overflow-hidden rounded-3xl border border-white/60 shadow-xl min-h-[560px] flex items-center justify-end p-4 sm:p-8 lg:p-10 bg-cover bg-center"
+              style={{ backgroundImage: "url('/login-bg.jpg')" }}
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                <div className="lg:col-span-7 space-y-5">
-                  <div className="text-sm font-semibold text-sky-600">
-                    Asesmen Edukasi SMPLB · Ramah Tunarungu · Sinkronisasi Firebase
-                  </div>
+              <div className="absolute inset-0 bg-gradient-to-r from-sky-950/15 via-transparent to-slate-900/25 pointer-events-none" />
 
-                  <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight text-balance">
-                    Lomba Lari 3D Pintar 2 Pemain Real-Time
-                  </h1>
+              <div
+                className={`relative z-10 w-full max-w-md rounded-3xl border-2 p-6 sm:p-7 shadow-2xl backdrop-blur-md ${
+                  hc
+                    ? 'bg-slate-900/95 border-amber-400 text-white'
+                    : 'bg-white/88 border-white/90 text-slate-800'
+                }`}
+              >
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-center tracking-tight mb-5">
+                  MASUK KE GAME
+                </h1>
 
-                  <p
-                    className={`leading-relaxed max-w-2xl ${
-                      lt ? 'text-lg' : 'text-base'
-                    } ${hc ? 'text-slate-200' : 'text-slate-600'}`}
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={handleLogin}
+                    disabled={busyAction}
+                    className={`w-full flex items-center justify-center gap-3 px-5 py-3 rounded-full font-bold text-sm sm:text-base shadow-sm border transition-all cursor-pointer ${
+                      hc
+                        ? 'bg-slate-800 hover:bg-slate-700 border-amber-400 text-white'
+                        : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'
+                    }`}
                   >
-                    Jawab 8 soal pilihan ganda (A–D) seputar Bahasa Indonesia, Matematika, IPA,
-                    IPS, dan Pendidikan Pancasila agar karakter 3D kamu terus melaju ke garis
-                    finis. Dilengkapi koin bonus, booster turbo, dan notifikasi getaran visual!
-                  </p>
+                    <LogIn className="w-5 h-5 text-sky-600" aria-hidden="true" />
+                    <span>{busyAction ? 'Membuka Google...' : 'Masuk dengan Google'}</span>
+                  </button>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                    <div
-                      className={`p-3.5 rounded-xl border ${
-                        hc ? 'bg-slate-950 border-slate-700' : 'bg-slate-50 border-slate-200'
-                      }`}
-                    >
-                      <Users className="w-5 h-5 text-sky-600 mb-1.5" aria-hidden="true" />
-                      <p className="font-bold text-sm">Duel 2 Pemain Langsung</p>
-                      <p className="text-xs opacity-75 mt-0.5">
-                        Latensi rendah dengan sinkronisasi Firebase real-time.
-                      </p>
-                    </div>
-                    <div
-                      className={`p-3.5 rounded-xl border ${
-                        hc ? 'bg-slate-950 border-slate-700' : 'bg-slate-50 border-slate-200'
-                      }`}
-                    >
-                      <Zap className="w-5 h-5 text-amber-500 mb-1.5" aria-hidden="true" />
-                      <p className="font-bold text-sm">Koin &amp; Booster Turbo</p>
-                      <p className="text-xs opacity-75 mt-0.5">
-                        Kumpulkan koin di lintasan &amp; aktifkan lari super cepat.
-                      </p>
-                    </div>
-                    <div
-                      className={`p-3.5 rounded-xl border ${
-                        hc ? 'bg-slate-950 border-slate-700' : 'bg-slate-50 border-slate-200'
-                      }`}
-                    >
-                      <Vibrate className="w-5 h-5 text-emerald-600 mb-1.5" aria-hidden="true" />
-                      <p className="font-bold text-sm">Notifikasi Getaran</p>
-                      <p className="text-xs opacity-75 mt-0.5">
-                        Pola getar khusus &amp; sinyal visual ramah tunarungu.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={handleLogin}
-                      disabled={busyAction}
-                      className="inline-flex items-center gap-3 px-6 py-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-base shadow-sm transition-colors cursor-pointer"
-                    >
-                      <LogIn className="w-5 h-5" aria-hidden="true" />
-                      <span>{busyAction ? 'Membuka Google...' : 'Masuk dengan Google & Mulai'}</span>
-                      <ArrowRight className="w-5 h-5" aria-hidden="true" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLogin}
+                    disabled={busyAction}
+                    className="w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-orange-500/30 transition-all cursor-pointer"
+                  >
+                    <span>{busyAction ? 'MEMBUKA GOOGLE...' : 'MULAI BERMAIN'}</span>
+                    <ArrowRight className="w-5 h-5" aria-hidden="true" />
+                  </button>
                 </div>
 
-                <div className="lg:col-span-5">
-                  <PreviewCanvas avatar={avatar} />
+                <p
+                  className={`mt-4 text-center leading-relaxed ${
+                    lt ? 'text-sm' : 'text-xs sm:text-[13px]'
+                  } ${hc ? 'text-slate-200' : 'text-slate-600'}`}
+                >
+                  Jawab 8 soal pilihan ganda (A–D) seputar Bahasa Indonesia, Matematika, IPA, IPS,
+                  dan Pendidikan Pancasila agar karakter 3D kamu terus melaju ke garis finis.
+                  Dilengkapi koin bonus, booster turbo, dan notifikasi getaran visual!
+                </p>
+
+                <div className="grid grid-cols-3 gap-2.5 mt-5">
+                  <div
+                    className={`p-2.5 rounded-2xl border text-center ${
+                      hc ? 'bg-slate-950/90 border-slate-700' : 'bg-sky-50/90 border-sky-100'
+                    }`}
+                  >
+                    <Users className="w-5 h-5 text-sky-600 mx-auto mb-1" aria-hidden="true" />
+                    <p className="font-bold text-[11px] leading-tight">Duel 2 Pemain Langsung</p>
+                    <p className="text-[10px] opacity-75 mt-1 leading-snug">
+                      Sinkronisasi Firebase real-time.
+                    </p>
+                  </div>
+                  <div
+                    className={`p-2.5 rounded-2xl border text-center ${
+                      hc ? 'bg-slate-950/90 border-slate-700' : 'bg-amber-50/90 border-amber-100'
+                    }`}
+                  >
+                    <Zap className="w-5 h-5 text-amber-500 mx-auto mb-1" aria-hidden="true" />
+                    <p className="font-bold text-[11px] leading-tight">Koin &amp; Booster Turbo</p>
+                    <p className="text-[10px] opacity-75 mt-1 leading-snug">
+                      Kumpulkan koin &amp; lari super cepat.
+                    </p>
+                  </div>
+                  <div
+                    className={`p-2.5 rounded-2xl border text-center ${
+                      hc ? 'bg-slate-950/90 border-slate-700' : 'bg-emerald-50/90 border-emerald-100'
+                    }`}
+                  >
+                    <Vibrate className="w-5 h-5 text-emerald-600 mx-auto mb-1" aria-hidden="true" />
+                    <p className="font-bold text-[11px] leading-tight">Notifikasi Getaran</p>
+                    <p className="text-[10px] opacity-75 mt-1 leading-snug">
+                      Sinyal visual ramah tunarungu.
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
@@ -513,60 +523,68 @@ export default function App() {
               {/* Runner Stats Strip */}
               <section
                 aria-label="Ringkasan Prestasi Pelari"
-                className="grid grid-cols-2 sm:grid-cols-4 gap-3"
+                className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
               >
                 <div
-                  className={`rounded-2xl border p-4 ${
-                    hc ? 'bg-slate-900 border-amber-400' : 'bg-white border-slate-200'
+                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
+                    hc
+                      ? 'bg-slate-900 border-amber-400'
+                      : 'bg-gradient-to-br from-amber-50 to-white border-amber-200/80'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-semibold opacity-75">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                     <Trophy className="w-4 h-4 text-amber-500" aria-hidden="true" />
                     <span>Total Menang</span>
                   </div>
-                  <p className="font-mono-num text-2xl font-extrabold mt-1">
+                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5 text-amber-950 dark:text-white">
                     {profile?.totalWins ?? 0}
                   </p>
                 </div>
 
                 <div
-                  className={`rounded-2xl border p-4 ${
-                    hc ? 'bg-slate-900 border-amber-400' : 'bg-white border-slate-200'
+                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
+                    hc
+                      ? 'bg-slate-900 border-amber-400'
+                      : 'bg-gradient-to-br from-orange-50 to-white border-orange-200/80'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-semibold opacity-75">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-orange-700">
                     <Coins className="w-4 h-4 text-amber-500" aria-hidden="true" />
                     <span>Total Koin</span>
                   </div>
-                  <p className="font-mono-num text-2xl font-extrabold mt-1">
+                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5">
                     {profile?.totalCoins ?? 0}
                   </p>
                 </div>
 
                 <div
-                  className={`rounded-2xl border p-4 ${
-                    hc ? 'bg-slate-900 border-amber-400' : 'bg-white border-slate-200'
+                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
+                    hc
+                      ? 'bg-slate-900 border-amber-400'
+                      : 'bg-gradient-to-br from-sky-50 to-white border-sky-200/80'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-semibold opacity-75">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-700">
                     <Award className="w-4 h-4 text-sky-600" aria-hidden="true" />
                     <span>Skor Terbaik</span>
                   </div>
-                  <p className="font-mono-num text-2xl font-extrabold mt-1 text-sky-600">
+                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5 text-sky-600">
                     {(profile?.bestScore ?? 0).toLocaleString('id-ID')}
                   </p>
                 </div>
 
                 <div
-                  className={`rounded-2xl border p-4 ${
-                    hc ? 'bg-slate-900 border-amber-400' : 'bg-white border-slate-200'
+                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
+                    hc
+                      ? 'bg-slate-900 border-amber-400'
+                      : 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200/80'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-semibold opacity-75">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
                     <Play className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                     <span>Lomba Selesai</span>
                   </div>
-                  <p className="font-mono-num text-2xl font-extrabold mt-1">
+                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5">
                     {profile?.gamesPlayed ?? 0}
                   </p>
                 </div>
