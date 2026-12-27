@@ -26,11 +26,37 @@ export const CHARACTER_OPTIONS: {
   label: string;
   desc: string;
   emoji: string;
+  defaultPrimary?: string;
+  defaultAccent?: string;
 }[] = [
   { id: 'girl', label: 'Perempuan', desc: 'Pelari ceria dengan pita & sepatu sport', emoji: '👧' },
   { id: 'boy', label: 'Laki-laki', desc: 'Pelari tangkas dengan gaya atletik', emoji: '👦' },
   { id: 'animal', label: 'Hewan (Rubah)', desc: 'Rubah pintar lincah berekor lebat', emoji: '🦊' },
   { id: 'car', label: 'Mobil Balap', desc: 'Mobil kartun turbo beroda cepat', emoji: '🏎️' },
+  {
+    id: 'tedjo',
+    label: 'Tedjo',
+    desc: 'Bocah ceria berkaos kuning & celana pendek biru',
+    emoji: '👦',
+    defaultPrimary: '#FACC15',
+    defaultAccent: '#2563EB',
+  },
+  {
+    id: 'tini',
+    label: 'Tini',
+    desc: 'Pelari sporty berkucir kuda, bando ungu & tank top',
+    emoji: '👩',
+    defaultPrimary: '#EC4899',
+    defaultAccent: '#9333EA',
+  },
+  {
+    id: 'wasmo',
+    label: 'Wasmo',
+    desc: 'Pelari atletik berikat kepala biru & celana jogger',
+    emoji: '🏃',
+    defaultPrimary: '#38BDF8',
+    defaultAccent: '#2563EB',
+  },
 ];
 
 export const PRIMARY_COLORS = [
@@ -656,6 +682,305 @@ function buildCarCharacter(appearance: CharacterAppearance): CharacterModelRig {
   };
 }
 
+function buildNamedRunnerCharacter(
+  type: 'tedjo' | 'tini' | 'wasmo',
+  appearance: CharacterAppearance
+): CharacterModelRig {
+  const root = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+
+  const skinColor = type === 'tedjo' ? 0xf6c39c : type === 'tini' ? 0xf7cdb0 : 0xf2bf98;
+  const skinMat = createToonStandard(skinColor, 0.68, 0.02);
+  const primaryMat = createToonStandard(appearance.primaryColor, 0.44, 0.08);
+  const accentMat = createToonStandard(appearance.accentColor, 0.36, 0.16);
+  const whiteMat = createToonStandard(0xf8fafc, 0.55, 0.05);
+  const darkPantsMat = createToonStandard(type === 'tini' ? 0x52657a : 0x334155, 0.72, 0.05);
+  const hairMat = createToonStandard(
+    type === 'tedjo' ? 0x5b3216 : type === 'tini' ? 0x694228 : 0x1f2937,
+    0.6,
+    0.06
+  );
+  const mouthMat = createToonStandard(0x7f1d1d, 0.5, 0.05);
+
+  // Torso sculpted to match each character's sporty outfit
+  const torsoTop = type === 'tini' ? 0.23 : 0.28;
+  const torsoBot = type === 'tini' ? 0.22 : 0.25;
+  const torso = new THREE.Mesh(
+    new THREE.CylinderGeometry(torsoTop, torsoBot, 0.68, 20),
+    primaryMat
+  );
+  torso.position.y = 1.04;
+  torso.castShadow = true;
+  bodyGroup.add(torso);
+
+  // Waist / Shorts hip block
+  const hipMat = type === 'tedjo' ? accentMat : darkPantsMat;
+  const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.275, 0.24, 18), hipMat);
+  hips.position.y = 0.68;
+  hips.castShadow = true;
+  bodyGroup.add(hips);
+
+  // Neck
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.16, 12), skinMat);
+  neck.position.y = 1.41;
+  bodyGroup.add(neck);
+
+  // Head group
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, type === 'tedjo' ? 1.72 : 1.69, 0);
+  bodyGroup.add(headGroup);
+
+  const headRadius = type === 'tedjo' ? 0.37 : 0.33;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(headRadius, 24, 20), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Cute ears
+  [-1, 1].forEach((s) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), skinMat);
+    ear.position.set(s * (headRadius - 0.02), -0.02, 0.0);
+    ear.scale.set(0.65, 1, 0.85);
+    headGroup.add(ear);
+  });
+
+  // Eyes & eyebrows & smile
+  const eyeZ = headRadius - 0.03;
+  addEyes(headGroup, 0.03, eyeZ, type === 'tedjo' ? 0.145 : 0.125);
+
+  const browMat = createToonStandard(
+    type === 'tedjo' ? 0x45220c : type === 'tini' ? 0x5c3820 : 0x111827,
+    0.7
+  );
+  [-1, 1].forEach((s) => {
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 0.03), browMat);
+    brow.position.set(s * (type === 'tedjo' ? 0.145 : 0.125), 0.15, eyeZ + 0.015);
+    brow.rotation.z = s * -0.08;
+    headGroup.add(brow);
+  });
+
+  // Cheerful smile
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.075, 0.018, 8, 16, Math.PI),
+    mouthMat
+  );
+  smile.position.set(0, -0.1, eyeZ + 0.01);
+  smile.rotation.z = Math.PI;
+  headGroup.add(smile);
+
+  if (type === 'tedjo') {
+    // Wide joyful grin teeth highlight
+    const grin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.03), whiteMat);
+    grin.position.set(0, -0.11, eyeZ + 0.015);
+    headGroup.add(grin);
+
+    // Voluminous swept-back spiky brown hair
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.395, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      hairMat
+    );
+    hairCap.rotation.x = -0.22;
+    hairCap.position.y = 0.04;
+    hairCap.castShadow = true;
+    headGroup.add(hairCap);
+
+    const spikes: [number, number, number, number, number][] = [
+      [0, 0.39, 0.12, -0.55, 0],
+      [-0.14, 0.37, 0.08, -0.45, 0.32],
+      [0.14, 0.37, 0.08, -0.45, -0.32],
+      [-0.22, 0.28, -0.05, -0.2, 0.72],
+      [0.22, 0.28, -0.05, -0.2, -0.72],
+      [0, 0.38, -0.14, -0.85, 0],
+    ];
+    spikes.forEach(([x, y, z, rx, rz]) => {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.135, 0.28, 9), hairMat);
+      tuft.position.set(x, y, z);
+      tuft.rotation.set(rx, 0, rz);
+      tuft.castShadow = true;
+      headGroup.add(tuft);
+    });
+  } else if (type === 'tini') {
+    // Sleek hair cap + bouncy ponytail + sport headband
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.355, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      hairMat
+    );
+    hairCap.rotation.x = -0.2;
+    hairCap.position.y = 0.03;
+    hairCap.castShadow = true;
+    headGroup.add(hairCap);
+
+    // Purple / customizable sport headband
+    const headband = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.042, 10, 28),
+      accentMat
+    );
+    headband.position.set(0, 0.14, 0.01);
+    headband.rotation.x = Math.PI / 2 - 0.35;
+    headGroup.add(headband);
+
+    // Ponytail at back
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 8, 14), accentMat);
+    tie.position.set(0, 0.02, -0.36);
+    headGroup.add(tie);
+
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 12), hairMat);
+    tail.position.set(0, -0.06, -0.52);
+    tail.rotation.x = -Math.PI * 0.65;
+    tail.castShadow = true;
+    headGroup.add(tail);
+  } else {
+    // Wasmo: swept-back dark athletic hair + bold front headband
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.355, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      hairMat
+    );
+    hairCap.rotation.x = -0.24;
+    hairCap.position.y = 0.06;
+    hairCap.castShadow = true;
+    headGroup.add(hairCap);
+
+    const wave = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), hairMat);
+    wave.scale.set(1.25, 0.72, 1.35);
+    wave.position.set(0, 0.31, -0.02);
+    headGroup.add(wave);
+
+    const headband = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.348, 0.348, 0.085, 26, 1, true),
+      accentMat
+    );
+    headband.position.set(0, 0.15, 0.01);
+    headband.rotation.x = -0.15;
+    headGroup.add(headband);
+  }
+
+  // Arms (Tini has sleeveless skin arms; Tedjo & Wasmo have short sleeves)
+  const makeArm = (side: -1 | 1) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * (type === 'tini' ? 0.31 : 0.36), 1.3, 0);
+
+    if (type !== 'tini') {
+      const sleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.095, 0.088, 0.22, 12),
+        primaryMat
+      );
+      sleeve.position.y = -0.08;
+      sleeve.castShadow = true;
+      pivot.add(sleeve);
+    } else {
+      const strap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.08, 10),
+        primaryMat
+      );
+      strap.position.y = -0.02;
+      pivot.add(strap);
+    }
+
+    const arm = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.072, 0.34, 8, 12),
+      skinMat
+    );
+    arm.position.y = -0.25;
+    arm.castShadow = true;
+    pivot.add(arm);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 12), skinMat);
+    hand.position.y = -0.46;
+    pivot.add(hand);
+
+    bodyGroup.add(pivot);
+    return pivot;
+  };
+
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+
+  // Legs + Socks + Sneakers grounded at y = 0
+  const makeLeg = (side: -1 | 1) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.14, 0.66, 0);
+
+    if (type === 'tedjo') {
+      // Blue shorts leg with white side stripe + skin shin + white sock + blue sneaker
+      const shortLeg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.125, 0.115, 0.26, 14),
+        accentMat
+      );
+      shortLeg.position.y = -0.09;
+      shortLeg.castShadow = true;
+      pivot.add(shortLeg);
+
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.24, 0.06), whiteMat);
+      stripe.position.set(side * 0.115, -0.09, 0);
+      pivot.add(stripe);
+
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.28, 8, 12), skinMat);
+      shin.position.y = -0.34;
+      shin.castShadow = true;
+      pivot.add(shin);
+
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.08, 0.12, 12), whiteMat);
+      sock.position.y = -0.5;
+      pivot.add(sock);
+    } else if (type === 'tini') {
+      // Full slate athletic leggings
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.42, 8, 12), darkPantsMat);
+      leg.position.y = -0.28;
+      leg.castShadow = true;
+      pivot.add(leg);
+    } else {
+      // Wasmo: cropped dark jogger pants + bare ankle + accent sock
+      const cropPant = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.098, 0.3, 8, 12),
+        darkPantsMat
+      );
+      cropPant.position.y = -0.2;
+      cropPant.castShadow = true;
+      pivot.add(cropPant);
+
+      const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.072, 0.16, 12), skinMat);
+      ankle.position.y = -0.43;
+      pivot.add(ankle);
+
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.079, 0.078, 0.11, 12), accentMat);
+      sock.position.y = -0.51;
+      pivot.add(sock);
+    }
+
+    // Sport sneaker grounded at y = -0.66 -> world y = 0
+    const shoeMat = type === 'wasmo' ? createToonStandard(0xe2e8f0, 0.35, 0.1) : accentMat;
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.15, 0.34), shoeMat);
+    shoe.position.set(0, -0.585, 0.06);
+    shoe.castShadow = true;
+    pivot.add(shoe);
+
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.048, 0.355), whiteMat);
+    sole.position.set(0, -0.636, 0.06);
+    pivot.add(sole);
+
+    bodyGroup.add(pivot);
+    return pivot;
+  };
+
+  const leftLeg = makeLeg(-1);
+  const rightLeg = makeLeg(1);
+
+  const cape = addAccessory(headGroup, bodyGroup, appearance.accessory, appearance.accentColor, false);
+  const boostFlame = createBoostFlame();
+  bodyGroup.add(boostFlame);
+
+  return {
+    group: root,
+    bodyGroup,
+    leftArm,
+    rightArm,
+    leftLeg,
+    rightLeg,
+    cape,
+    boostFlame,
+  };
+}
+
 export function buildCharacterModel(appearance: CharacterAppearance): CharacterModelRig {
   switch (appearance.characterType) {
     case 'girl':
@@ -666,6 +991,12 @@ export function buildCharacterModel(appearance: CharacterAppearance): CharacterM
       return buildAnimalCharacter(appearance);
     case 'car':
       return buildCarCharacter(appearance);
+    case 'tedjo':
+      return buildNamedRunnerCharacter('tedjo', appearance);
+    case 'tini':
+      return buildNamedRunnerCharacter('tini', appearance);
+    case 'wasmo':
+      return buildNamedRunnerCharacter('wasmo', appearance);
   }
 }
 

@@ -18,7 +18,7 @@
         },
         "characterType": {
           "type": "string",
-          "enum": ["girl", "boy", "animal", "car"]
+          "enum": ["girl", "boy", "animal", "car", "tedjo", "tini", "wasmo"]
         },
         "primaryColor": {
           "type": "string",
@@ -65,7 +65,7 @@
     },
     "RaceRoom": {
       "title": "RaceRoom",
-      "description": "Real-time 2-player 3D running assessment room state.",
+      "description": "Real-time up-to-4-player 3D running assessment room state.",
       "type": "object",
       "properties": {
         "roomCode": {
@@ -85,6 +85,9 @@
           "minLength": 1,
           "maxLength": 40
         },
+        "playerUids": {
+          "type": "array"
+        },
         "guestUid": {
           "type": "string",
           "maxLength": 128
@@ -99,7 +102,7 @@
         },
         "location": {
           "type": "string",
-          "enum": ["track", "city", "beach", "mountain"]
+          "enum": ["track", "city", "beach", "forest", "mountain"]
         },
         "status": {
           "type": "string",
@@ -135,7 +138,7 @@
     },
     "RacePlayer": {
       "title": "RacePlayer",
-      "description": "Individual player live state inside a 2-player race room for lock-free low-latency sync.",
+      "description": "Individual player live state inside a 4-player online race room for lock-free low-latency sync.",
       "type": "object",
       "properties": {
         "uid": {
@@ -154,6 +157,9 @@
           "type": "string",
           "enum": ["host", "guest"]
         },
+        "slot": {
+          "type": "number"
+        },
         "displayName": {
           "type": "string",
           "minLength": 1,
@@ -161,7 +167,7 @@
         },
         "characterType": {
           "type": "string",
-          "enum": ["girl", "boy", "animal", "car"]
+          "enum": ["girl", "boy", "animal", "car", "tedjo", "tini", "wasmo"]
         },
         "primaryColor": {
           "type": "string",
@@ -247,7 +253,7 @@
         },
         "characterType": {
           "type": "string",
-          "enum": ["girl", "boy", "animal", "car"]
+          "enum": ["girl", "boy", "animal", "car", "tedjo", "tini", "wasmo"]
         },
         "primaryColor": {
           "type": "string",

@@ -58,9 +58,9 @@ export const LOCATION_OPTIONS: {
   emoji: string;
 }[] = [
   { id: 'track', label: 'Track Lari', desc: 'Stadion atletik lintasan merah cerah', emoji: '🏟️' },
-  { id: 'city', label: 'Perkotaan', desc: 'Jalan raya kota dengan gedung warna-warni', emoji: '🏙️' },
+  { id: 'city', label: 'Jalan Raya', desc: 'Aspal kota, jembatan layang & gedung tinggi', emoji: '🛣️' },
   { id: 'beach', label: 'Pinggir Pantai', desc: 'Pasir emas, pohon kelapa & ombak biru', emoji: '🏖️' },
-  { id: 'mountain', label: 'Pegunungan', desc: 'Lembah pinus sejuk & puncak bersalju', emoji: '🏔️' },
+  { id: 'forest', label: 'Track Hutan', desc: 'Jalur tanah, pagar kayu, batang kayu & batu', emoji: '🌲' },
 ];
 
 export const QUESTION_BANK: Question[] = [
@@ -1885,43 +1885,56 @@ export function pickNextUnseenQuestion(
 }
 
 /**
- * Builds 32 distinct question IDs stored on RaceRoom:
- * - indices 0..15 for Player 1 (Host)
- * - indices 16..31 for Player 2 (Guest) - completely disjoint so players never get identical questions!
+ * Helper to build N completely disjoint progressive decks (Easy -> Medium -> Focus -> Reserves).
  */
-export function buildRaceQuestionIds(subject: SubjectId): string[] {
+function buildDisjointDecks(
+  subject: SubjectId,
+  playerCount: number,
+  deckSize: number
+): string[][] {
   const primaryPool =
     subject === 'all'
       ? QUESTION_BANK
       : QUESTION_BANK.filter((q) => q.subject === subject);
 
   const recentIds = getRecentQuestionIds();
-  const p1Ids = pickProgressiveDeck(primaryPool, new Set(), recentIds);
-  const p2Ids = pickProgressiveDeck(primaryPool, new Set(p1Ids), recentIds);
+  const excluded = new Set<string>();
+  const decks: string[][] = [];
 
-  const usedCombined = new Set([...p1Ids, ...p2Ids]);
+  for (let p = 0; p < playerCount; p++) {
+    const picked = pickProgressiveDeck(primaryPool, excluded, recentIds).slice(0, deckSize);
+    picked.forEach((id) => excluded.add(id));
+    decks.push(picked);
+  }
+
   const allFallback = shuffleArray(
-    QUESTION_BANK.filter((q) => !usedCombined.has(q.id)).map((q) => q.id)
+    QUESTION_BANK.filter((q) => !excluded.has(q.id)).map((q) => q.id)
   );
-  while (p1Ids.length < 16 && allFallback.length > 0) {
-    p1Ids.push(allFallback.shift()!);
-  }
-  while (p2Ids.length < 16 && allFallback.length > 0) {
-    p2Ids.push(allFallback.shift()!);
+  for (let p = 0; p < playerCount; p++) {
+    while (decks[p].length < deckSize && allFallback.length > 0) {
+      decks[p].push(allFallback.shift()!);
+    }
   }
 
-  const combined = [...p1Ids, ...p2Ids];
-  recordRecentQuestionIds(combined);
-  return combined;
+  recordRecentQuestionIds(decks.flat());
+  return decks;
+}
+
+/**
+ * Builds 48 distinct question IDs stored on RaceRoom for up to 4 live online players:
+ * - Slot 0 (Host): indices 0..11
+ * - Slot 1: indices 12..23
+ * - Slot 2: indices 24..35
+ * - Slot 3: indices 36..47
+ */
+export function buildRaceQuestionIds(subject: SubjectId): string[] {
+  return buildDisjointDecks(subject, 4, 12).flat();
 }
 
 export function buildDualQuestionDecks(subject: SubjectId): {
   p1Ids: string[];
   p2Ids: string[];
 } {
-  const combined = buildRaceQuestionIds(subject);
-  return {
-    p1Ids: combined.slice(0, 16),
-    p2Ids: combined.slice(16, 32),
-  };
+  const [p1Ids, p2Ids] = buildDisjointDecks(subject, 2, 16);
+  return { p1Ids, p2Ids };
 }

@@ -6,9 +6,9 @@ export type SubjectId =
   | 'ips'
   | 'pancasila';
 
-export type LocationId = 'track' | 'city' | 'beach' | 'mountain';
+export type LocationId = 'track' | 'city' | 'beach' | 'forest';
 
-export type CharacterType = 'girl' | 'boy' | 'animal' | 'car';
+export type CharacterType = 'girl' | 'boy' | 'animal' | 'car' | 'tedjo' | 'tini' | 'wasmo';
 
 export type AccessoryType = 'none' | 'crown' | 'glasses' | 'cape' | 'cap';
 
@@ -55,10 +55,9 @@ export interface RaceRoom {
   roomCode: string;
   hostUid: string;
   hostName: string;
+  playerUids?: string[];
   guestUid: string | null;
   guestName: string | null;
-  playerUids?: string[];
-  maxPlayers?: number;
   subject: SubjectId;
   location: LocationId;
   status: RaceStatus;
@@ -72,6 +71,7 @@ export interface RacePlayer {
   uid: string;
   raceId: string;
   role: 'host' | 'guest';
+  slot?: number; // 0..3
   displayName: string;
   characterType: CharacterType;
   primaryColor: string;

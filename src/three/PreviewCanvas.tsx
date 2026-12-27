@@ -58,7 +58,7 @@ export default function PreviewCanvas({ avatar }: PreviewCanvasProps) {
     const height = container.clientHeight || 320;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xe0f2fe);
+    scene.background = null;
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 50);
@@ -67,6 +67,7 @@ export default function PreviewCanvas({ avatar }: PreviewCanvasProps) {
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
+      alpha: true,
       powerPreference: 'high-performance',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -106,24 +107,24 @@ export default function PreviewCanvas({ avatar }: PreviewCanvasProps) {
     rimLight.position.set(-3, 3, -3);
     scene.add(rimLight);
 
-    // Podium turntable disk
-    const podiumGeo = new THREE.CylinderGeometry(1.35, 1.48, 0.18, 36);
+    // Gleaming golden podium turntable disk
+    const podiumGeo = new THREE.CylinderGeometry(1.38, 1.54, 0.22, 40);
     const podiumMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.35,
-      metalness: 0.1,
+      color: 0xfef3c7,
+      roughness: 0.28,
+      metalness: 0.25,
     });
     const podium = new THREE.Mesh(podiumGeo, podiumMat);
-    podium.position.y = -0.09;
+    podium.position.y = -0.11;
     podium.receiveShadow = true;
     scene.add(podium);
 
-    const ringGeo = new THREE.TorusGeometry(1.38, 0.035, 12, 48);
+    const ringGeo = new THREE.TorusGeometry(1.4, 0.055, 14, 48);
     ringGeo.rotateX(Math.PI / 2);
     const ringMat = new THREE.MeshStandardMaterial({
-      color: 0x0284c7,
-      roughness: 0.3,
-      metalness: 0.4,
+      color: 0xf59e0b,
+      roughness: 0.22,
+      metalness: 0.65,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.y = 0.005;
@@ -268,11 +269,28 @@ export default function PreviewCanvas({ avatar }: PreviewCanvasProps) {
   }, [avatar.characterType, avatar.primaryColor, avatar.accentColor, avatar.accessory]);
 
   return (
-    <div className="relative w-full h-72 sm:h-80 rounded-2xl overflow-hidden border border-sky-200 bg-sky-100 select-none">
-      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-      <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs font-medium text-slate-700 bg-white/85 px-3 py-1.5 rounded-lg border border-sky-200/80">
-        <span>Geser kiri / kanan untuk putar 3D</span>
-        <span className="font-semibold text-sky-700">{avatar.displayName || 'Pelari'}</span>
+    <div
+      className="relative w-full h-72 sm:h-80 rounded-2xl overflow-hidden border-[3px] border-amber-300 shadow-[0_6px_18px_rgba(15,23,42,0.18),inset_0_0_24px_rgba(255,255,255,0.65)] select-none"
+      style={{
+        background:
+          'radial-gradient(ellipse at 50% 25%, #fffbeb 0%, #bae6fd 42%, #86efac 82%, #e07a5f 100%)',
+      }}
+    >
+      {/* Subtle spotlight rays */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-45"
+        style={{
+          background:
+            'conic-gradient(from 180deg at 50% 100%, transparent 0deg, rgba(254,243,199,0.75) 18deg, transparent 36deg, transparent 58deg, rgba(255,255,255,0.6) 72deg, transparent 88deg)',
+        }}
+      />
+      <div ref={mountRef} className="relative z-10 w-full h-full cursor-grab active:cursor-grabbing" />
+      <div className="pointer-events-none relative z-20 -mt-11 mx-3 flex items-center justify-between gap-2 text-xs font-bold text-slate-800 bg-white/90 px-3 py-1.5 rounded-xl border-2 border-amber-300 shadow-sm">
+        <span className="truncate">Geser kiri / kanan untuk putar 3D</span>
+        <span className="font-extrabold text-amber-800 shrink-0 max-w-[120px] truncate">
+          {avatar.displayName || 'Pelari'}
+        </span>
       </div>
     </div>
   );

@@ -71,10 +71,10 @@ export default function HapticBanner({
               triggerHaptic('tap', settings.vibrationEnabled);
             }}
             aria-pressed={settings.highContrast}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm ${
               settings.highContrast
-                ? 'bg-slate-950 text-amber-300 border-slate-950'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                ? 'bg-slate-950 text-amber-300 border-amber-400'
+                : 'bg-white/95 text-slate-800 border-white/80 hover:bg-white'
             }`}
           >
             <Contrast className="w-4 h-4" aria-hidden="true" />
@@ -88,10 +88,12 @@ export default function HapticBanner({
               triggerHaptic('tap', settings.vibrationEnabled);
             }}
             aria-pressed={settings.largeText}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm ${
               settings.largeText
-                ? 'bg-sky-700 text-white border-sky-800'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                ? 'btn-3d-blue'
+                : settings.highContrast
+                ? 'bg-slate-900 text-slate-100 border-slate-600 hover:border-amber-400'
+                : 'bg-white/95 text-slate-800 border-white/80 hover:bg-white'
             }`}
           >
             <Type className="w-4 h-4" aria-hidden="true" />
@@ -106,10 +108,12 @@ export default function HapticBanner({
               if (next) triggerHaptic('correct', true, 'Notifikasi Getaran Aktif');
             }}
             aria-pressed={settings.vibrationEnabled}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm ${
               settings.vibrationEnabled
-                ? 'bg-emerald-700 text-white border-emerald-800'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                ? 'btn-3d-green'
+                : settings.highContrast
+                ? 'bg-slate-900 text-slate-100 border-slate-600 hover:border-amber-400'
+                : 'bg-white/95 text-slate-800 border-white/80 hover:bg-white'
             }`}
           >
             <Vibrate className="w-4 h-4" aria-hidden="true" />
@@ -125,10 +129,12 @@ export default function HapticBanner({
               if (next) playCoinSound(true);
             }}
             aria-pressed={settings.soundEnabled}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm ${
               settings.soundEnabled
-                ? 'bg-sky-600 text-white border-sky-700'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                ? 'btn-3d-blue'
+                : settings.highContrast
+                ? 'bg-slate-900 text-slate-100 border-slate-600 hover:border-amber-400'
+                : 'bg-white/95 text-slate-800 border-white/80 hover:bg-white'
             }`}
           >
             {settings.soundEnabled ? (
@@ -146,7 +152,11 @@ export default function HapticBanner({
               triggerHaptic('boost', true, 'Uji Pola Getaran & Suara');
               playCoinSound(settings.soundEnabled);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm ${
+              settings.highContrast
+                ? 'bg-amber-400 text-slate-950 border-amber-200 hover:bg-amber-300'
+                : 'bg-white/95 text-sky-900 border-sky-200 hover:bg-sky-50'
+            }`}
           >
             <span>Tes Getar</span>
           </button>

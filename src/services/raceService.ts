@@ -8,6 +8,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -117,10 +118,9 @@ export async function createRaceRoom(
       roomCode,
       hostUid: user.uid,
       hostName: cleanName,
+      playerUids: [user.uid],
       guestUid: null,
       guestName: null,
-      playerUids: [user.uid],
-      maxPlayers: 4,
       subject,
       location,
       status: 'waiting',
@@ -134,6 +134,7 @@ export async function createRaceRoom(
       uid: user.uid,
       raceId: roomCode,
       role: 'host',
+      slot: 0,
       displayName: cleanName,
       characterType: avatar.characterType,
       primaryColor: sanitizeColor(avatar.primaryColor, '#0EA5E9'),
@@ -171,52 +172,74 @@ export async function joinRaceRoom(
 
   const roomPath = `races/${roomCode}`;
   try {
-    const roomRef = doc(db, 'races', roomCode);
-    const snap = await getDoc(roomRef);
-    if (!snap.exists()) {
-      throw new Error('Ruang lomba tidak ditemukan. Periksa kembali kode ruang.');
-    }
-
-    const room = snap.data() as RaceRoom;
-    const currentUids = room.playerUids ?? (room.guestUid ? [room.hostUid, room.guestUid] : [room.hostUid]);
-    const maxP = room.maxPlayers ?? 4;
-    if (currentUids.includes(user.uid)) {
-      return roomCode;
-    }
-    if (currentUids.length >= maxP) {
-      throw new Error(`Ruang lomba ini sudah penuh (maksimal ${maxP} pemain).`);
-    }
-    if (room.status !== 'waiting') {
-      throw new Error('Lomba di ruang ini sudah dimulai atau selesai.');
-    }
-
     const cleanName = sanitizeDisplayName(avatar.displayName);
-    await updateDoc(roomRef, {
-      ...(room.guestUid ? {} : { guestUid: user.uid, guestName: cleanName }),
-      playerUids: [...currentUids, user.uid],
-      updatedAt: serverTimestamp(),
+    const roomRef = doc(db, 'races', roomCode);
+
+    const assignedSlot = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(roomRef);
+      if (!snap.exists()) {
+        throw new Error('Ruang lomba tidak ditemukan. Periksa kembali kode ruang.');
+      }
+
+      const room = snap.data() as RaceRoom;
+      const existingUids =
+        Array.isArray(room.playerUids) && room.playerUids.length > 0
+          ? room.playerUids
+          : room.guestUid
+          ? [room.hostUid, room.guestUid]
+          : [room.hostUid];
+
+      const existingIdx = existingUids.indexOf(user.uid);
+      if (existingIdx >= 0) {
+        return existingIdx;
+      }
+
+      if (room.status !== 'waiting') {
+        throw new Error('Lomba di ruang ini sudah dimulai atau selesai.');
+      }
+
+      if (existingUids.length >= 4) {
+        throw new Error('Ruang lomba ini sudah penuh (maksimal 4 pemain).');
+      }
+
+      const nextUids = [...existingUids, user.uid];
+      const patch: Record<string, unknown> = {
+        playerUids: nextUids,
+        updatedAt: serverTimestamp(),
+      };
+      if (!room.guestUid) {
+        patch.guestUid = user.uid;
+        patch.guestName = cleanName;
+      }
+      tx.update(roomRef, patch);
+      return nextUids.length - 1;
     });
 
-    await setDoc(doc(db, 'races', roomCode, 'players', user.uid), {
-      uid: user.uid,
-      raceId: roomCode,
-      role: 'guest',
-      displayName: cleanName,
-      characterType: avatar.characterType,
-      primaryColor: sanitizeColor(avatar.primaryColor, '#0EA5E9'),
-      accentColor: sanitizeColor(avatar.accentColor, '#F59E0B'),
-      accessory: avatar.accessory,
-      ready: true,
-      questionIndex: 0,
-      trackProgress: 0,
-      score: 0,
-      coins: 0,
-      streak: 0,
-      boostActive: false,
-      lastAction: 'idle',
-      finishedAtMs: 0,
-      updatedAt: serverTimestamp(),
-    });
+    const playerRef = doc(db, 'races', roomCode, 'players', user.uid);
+    const playerSnap = await getDoc(playerRef);
+    if (!playerSnap.exists()) {
+      await setDoc(playerRef, {
+        uid: user.uid,
+        raceId: roomCode,
+        role: assignedSlot === 0 ? 'host' : 'guest',
+        slot: assignedSlot,
+        displayName: cleanName,
+        characterType: avatar.characterType,
+        primaryColor: sanitizeColor(avatar.primaryColor, '#0EA5E9'),
+        accentColor: sanitizeColor(avatar.accentColor, '#F59E0B'),
+        accessory: avatar.accessory,
+        ready: true,
+        questionIndex: 0,
+        trackProgress: 0,
+        score: 0,
+        coins: 0,
+        streak: 0,
+        boostActive: false,
+        lastAction: 'idle',
+        finishedAtMs: 0,
+        updatedAt: serverTimestamp(),
+      });
+    }
 
     return roomCode;
   } catch (error) {
@@ -234,13 +257,20 @@ export async function joinRaceRoom(
 
 export function subscribeWaitingRooms(callback: (rooms: RaceRoom[]) => void): () => void {
   const path = 'races';
-  const q = query(collection(db, 'races'), where('status', '==', 'waiting'), limit(8));
+  const q = query(collection(db, 'races'), where('status', '==', 'waiting'), limit(10));
   return onSnapshot(
     q,
     (snapshot) => {
       const rooms = snapshot.docs
         .map((d) => d.data() as RaceRoom)
-        .filter((r) => (r.playerUids?.length ?? (r.guestUid ? 2 : 1)) < (r.maxPlayers ?? 4));
+        .filter((r) => {
+          const count = Array.isArray(r.playerUids)
+            ? r.playerUids.length
+            : r.guestUid
+            ? 2
+            : 1;
+          return count < 4;
+        });
       callback(rooms);
     },
     (error) => {

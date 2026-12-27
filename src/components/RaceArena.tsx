@@ -128,8 +128,7 @@ export default function RaceArena({
   onOpenLeaderboard,
 }: RaceArenaProps) {
   const [room, setRoom] = useState<RaceRoom | null>(null);
-  const [hostPlayer, setHostPlayer] = useState<RacePlayer | null>(null);
-  const [guestPlayer, setGuestPlayer] = useState<RacePlayer | null>(null);
+  const [onlinePlayers, setOnlinePlayers] = useState<Record<string, RacePlayer>>({});
   const [copiedCode, setCopiedCode] = useState(false);
 
   const [localDecks] = useState(() => buildDualQuestionDecks(soloSubject));
@@ -178,54 +177,73 @@ export default function RaceArena({
     toast?: number;
   }>({});
   const lastSyncMsRef = useRef<number>(0);
-  const prevOpponentIdxRef = useRef<number>(0);
+  const prevOppIdxMapRef = useRef<Record<string, number>>({});
 
-  // Subscribe to Firestore room in online Duel mode
+  // Subscribe to Firestore room in online mode (up to 4 players)
   useEffect(() => {
     if (mode !== 'duel' || !roomCode) return;
     const unsubRoom = subscribeRaceRoom(roomCode, setRoom);
     return () => unsubRoom();
   }, [mode, roomCode]);
 
-  useEffect(() => {
-    if (mode !== 'duel' || !roomCode || !room?.hostUid) return;
-    const unsubHost = subscribeRacePlayer(roomCode, room.hostUid, setHostPlayer);
-    return () => unsubHost();
-  }, [mode, roomCode, room?.hostUid]);
+  const roomPlayerUids = useMemo(() => {
+    if (mode !== 'duel' || !room) return [] as string[];
+    if (Array.isArray(room.playerUids) && room.playerUids.length > 0) {
+      return room.playerUids.slice(0, 4);
+    }
+    return [room.hostUid, ...(room.guestUid ? [room.guestUid] : [])];
+  }, [mode, room]);
+
+  const roomPlayerUidsKey = roomPlayerUids.join('|');
 
   useEffect(() => {
-    if (mode !== 'duel' || !roomCode || !room?.guestUid) return;
-    const unsubGuest = subscribeRacePlayer(roomCode, room.guestUid, setGuestPlayer);
-    return () => unsubGuest();
-  }, [mode, roomCode, room?.guestUid]);
+    if (mode !== 'duel' || !roomCode || roomPlayerUids.length === 0) return;
+    const unsubs = roomPlayerUids.map((uid) =>
+      subscribeRacePlayer(roomCode, uid, (p) => {
+        if (!p) return;
+        setOnlinePlayers((prev) => ({ ...prev, [uid]: p }));
+      })
+    );
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, [mode, roomCode, roomPlayerUidsKey]);
 
   const isHost = mode !== 'duel' || room?.hostUid === user.uid;
-  const opponentPlayer = useMemo(() => {
-    if (mode !== 'duel' || !room) return null;
-    return room.hostUid === user.uid ? guestPlayer : hostPlayer;
-  }, [mode, room, user.uid, guestPlayer, hostPlayer]);
+  const mySlot = useMemo(() => {
+    if (mode !== 'duel') return 0;
+    const idx = roomPlayerUids.indexOf(user.uid);
+    return idx >= 0 ? idx : 0;
+  }, [mode, roomPlayerUids, user.uid]);
+
+  const remoteOpponents = useMemo(() => {
+    if (mode !== 'duel') return [] as RacePlayer[];
+    return roomPlayerUids
+      .filter((uid) => uid !== user.uid)
+      .map((uid, idx) => {
+        const p = onlinePlayers[uid];
+        if (!p) return null;
+        return typeof p.slot === 'number' ? p : { ...p, slot: roomPlayerUids.indexOf(uid) >= 0 ? roomPlayerUids.indexOf(uid) : idx + 1 };
+      })
+      .filter((p): p is RacePlayer => p !== null);
+  }, [mode, roomPlayerUids, onlinePlayers, user.uid]);
+
+  const opponentPlayer = remoteOpponents[0] ?? null;
 
   useEffect(() => {
-    if (mode !== 'duel' || !opponentPlayer) return;
-    if (
-      opponentPlayer.questionIndex > prevOpponentIdxRef.current &&
-      opponentPlayer.questionIndex > p1State.questionIndex &&
-      opponentPlayer.questionIndex < 8
-    ) {
-      triggerHaptic(
-        'opponent',
-        accessibility.vibrationEnabled,
-        `${opponentPlayer.displayName} melewati Gerbang ${opponentPlayer.questionIndex}!`
-      );
-    }
-    prevOpponentIdxRef.current = opponentPlayer.questionIndex;
-  }, [
-    mode,
-    opponentPlayer?.questionIndex,
-    opponentPlayer?.displayName,
-    p1State.questionIndex,
-    accessibility.vibrationEnabled,
-  ]);
+    if (mode !== 'duel' || remoteOpponents.length === 0) return;
+    remoteOpponents.forEach((opp) => {
+      const prevIdx = prevOppIdxMapRef.current[opp.uid] ?? 0;
+      if (opp.questionIndex > prevIdx && opp.questionIndex > p1State.questionIndex && opp.questionIndex < 8) {
+        triggerHaptic(
+          'opponent',
+          accessibility.vibrationEnabled,
+          `${opp.displayName} melewati Gerbang ${opp.questionIndex}!`
+        );
+      }
+      prevOppIdxMapRef.current[opp.uid] = opp.questionIndex;
+    });
+  }, [mode, remoteOpponents, p1State.questionIndex, accessibility.vibrationEnabled]);
 
   // Countdown handling
   useEffect(() => {
@@ -282,23 +300,31 @@ export default function RaceArena({
     []
   );
 
-  // Distinct Question Decks so players NEVER get identical questions!
+  // Distinct Question Decks so up to 4 players NEVER get identical questions!
   const p1DeckIds = useMemo(() => {
     if (mode === 'duel') {
       const ids = room?.questionIds ?? [];
+      if (ids.length >= 48) {
+        const start = mySlot * 12;
+        return ids.slice(start, start + 12);
+      }
       return isHost ? ids.slice(0, 16) : ids.slice(16, 32);
     }
     if (mode === 'local2p') return localDecks.p1Ids;
     return soloQuestionIds;
-  }, [mode, room?.questionIds, isHost, localDecks.p1Ids, soloQuestionIds]);
+  }, [mode, room?.questionIds, mySlot, isHost, localDecks.p1Ids, soloQuestionIds]);
 
   const p2DeckIds = useMemo(() => {
     if (mode === 'duel') {
       const ids = room?.questionIds ?? [];
+      if (ids.length >= 48) {
+        const myStart = mySlot * 12;
+        return [...ids.slice(0, myStart), ...ids.slice(myStart + 12)];
+      }
       return isHost ? ids.slice(16, 32) : ids.slice(0, 16);
     }
     return localDecks.p2Ids;
-  }, [mode, room?.questionIds, isHost, localDecks.p2Ids]);
+  }, [mode, room?.questionIds, mySlot, isHost, localDecks.p2Ids]);
 
   const activeSubject: SubjectId = mode === 'duel' ? room?.subject ?? 'all' : soloSubject;
 
@@ -434,8 +460,16 @@ export default function RaceArena({
           return;
         }
 
-        const firstFinisher = mode === 'solo' || !room?.winnerUid;
-        const totalFinalScore = cur.score + cur.coins * 10 + (firstFinisher ? 200 : 80);
+        const alreadyFinishedCount =
+          mode === 'duel'
+            ? remoteOpponents.filter(
+                (o) => o.lastAction === 'finished' || o.trackProgress >= 100
+              ).length
+            : 0;
+        const firstFinisher = mode === 'solo' || (!room?.winnerUid && alreadyFinishedCount === 0);
+        const rank = firstFinisher ? 1 : alreadyFinishedCount + 1;
+        const bonusByRank = rank === 1 ? 200 : rank === 2 ? 120 : rank === 3 ? 80 : 50;
+        const totalFinalScore = cur.score + cur.coins * 10 + bonusByRank;
         setSt((s) => ({
           ...s,
           trackProgress: 100,
@@ -446,9 +480,13 @@ export default function RaceArena({
         setWinnerLabel(
           mode === 'solo'
             ? 'Garis Finis Tercapai!'
-            : firstFinisher
-            ? 'Juara 1! Kamu Menang!'
-            : 'Finis Ke-2! Hebat!'
+            : rank === 1
+            ? 'Juara 1! Kamu Menang! 🏆'
+            : rank === 2
+            ? 'Finis Ke-2! Hebat! 🥈'
+            : rank === 3
+            ? 'Finis Ke-3! Mantap! 🥉'
+            : `Finis Ke-${rank}! Keren!`
         );
         playFinishSound(accessibility.soundEnabled);
         triggerHaptic('finish', accessibility.vibrationEnabled);
@@ -542,7 +580,7 @@ export default function RaceArena({
         triggerHaptic('boost', accessibility.vibrationEnabled);
       };
 
-      const onHitTrap = (trapType: 'banana' | 'mousetrap') => {
+      const onHitTrap = (trapType: 'banana' | 'mousetrap' | 'log' | 'rock') => {
         const cur = getRef();
         if (cur.isFallen || cur.finished) return;
         setQuestionState(null);
@@ -556,7 +594,11 @@ export default function RaceArena({
         const msg =
           trapType === 'banana'
             ? `🍌 ${label} Terpeleset Kulit Pisang! Ulang dari Awal!`
-            : `🪤 ${label} Kena Jebakan Tikus! Ulang dari Awal!`;
+            : trapType === 'mousetrap'
+            ? `🪤 ${label} Kena Jebakan Tikus! Ulang dari Awal!`
+            : trapType === 'log'
+            ? `🪵 ${label} Tersandung Batang Kayu! Ulang dari Awal!`
+            : `🪨 ${label} Menabrak Batu Besar! Ulang dari Awal!`;
         playTrapSound(accessibility.soundEnabled);
         showRunToast('trap', msg);
         triggerHaptic('slipped', accessibility.vibrationEnabled, msg);
@@ -771,6 +813,7 @@ export default function RaceArena({
       p2Avatar,
       p2DeckIds,
       pushDuelSync,
+      remoteOpponents,
       room?.subject,
       room?.winnerUid,
       roomCode,
@@ -1080,6 +1123,8 @@ export default function RaceArena({
       <RaceTrackCanvas
         location={activeLocation}
         splitScreen={mode === 'local2p'}
+        onlineFourPlayer={mode === 'duel'}
+        mySlot={mySlot}
         isRacing={isRacing}
         p1Appearance={avatar}
         p1={p1Sim}
@@ -1088,6 +1133,7 @@ export default function RaceArena({
         opponentPlayer={opponentPlayer}
         opponentProgress={opponentProgress}
         opponentBoosting={opponentPlayer?.boostActive ?? false}
+        remoteOpponents={remoteOpponents}
       />
 
       {/* Top Race HUD */}
@@ -1120,7 +1166,7 @@ export default function RaceArena({
             </div>
           </div>
 
-          {/* Progress Bars */}
+          {/* Progress Bars (1, 2, or up to 4 online players) */}
           <div className="flex-1 min-w-[210px] max-w-md flex flex-col gap-1">
             <div className="flex items-center gap-2 text-xs">
               <span className="font-bold truncate w-24 text-sky-600">
@@ -1132,36 +1178,53 @@ export default function RaceArena({
                   style={{ width: `${p1State.trackProgress}%` }}
                 />
               </div>
-              <span className="font-mono-num font-bold w-14 text-right">
+              <span className="font-mono-num font-bold w-12 text-right">
                 {p1State.questionIndex}/8
               </span>
             </div>
 
-            {(mode === 'duel' || mode === 'local2p') && (
+            {mode === 'local2p' && (
               <div className="flex items-center gap-2 text-xs">
                 <span className="font-bold truncate w-24 text-amber-600">
-                  {mode === 'local2p'
-                    ? p2Avatar?.displayName || 'Pemain 2'
-                    : opponentPlayer?.displayName ?? 'Menunggu...'}
+                  {p2Avatar?.displayName || 'Pemain 2'}
                 </span>
                 <div className="flex-1 h-2.5 rounded-full bg-slate-200 overflow-hidden">
                   <div
                     className="h-full bg-amber-500 transition-all duration-200"
-                    style={{
-                      width: `${
-                        mode === 'local2p' ? p2State.trackProgress : opponentProgress
-                      }%`,
-                    }}
+                    style={{ width: `${p2State.trackProgress}%` }}
                   />
                 </div>
-                <span className="font-mono-num font-bold w-14 text-right">
-                  {mode === 'local2p'
-                    ? p2State.questionIndex
-                    : opponentPlayer?.questionIndex ?? 0}
-                  /8
+                <span className="font-mono-num font-bold w-12 text-right">
+                  {p2State.questionIndex}/8
                 </span>
               </div>
             )}
+
+            {mode === 'duel' &&
+              remoteOpponents.map((opp, idx) => {
+                const barCls =
+                  idx === 0
+                    ? { text: 'text-amber-600', fill: 'bg-amber-500' }
+                    : idx === 1
+                    ? { text: 'text-emerald-600', fill: 'bg-emerald-500' }
+                    : { text: 'text-pink-600', fill: 'bg-pink-500' };
+                return (
+                  <div key={opp.uid} className="flex items-center gap-2 text-xs">
+                    <span className={`font-bold truncate w-24 ${barCls.text}`}>
+                      {opp.displayName}
+                    </span>
+                    <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className={`h-full ${barCls.fill} transition-all duration-200`}
+                        style={{ width: `${opp.trackProgress}%` }}
+                      />
+                    </div>
+                    <span className="font-mono-num font-bold w-12 text-right">
+                      {opp.questionIndex}/8
+                    </span>
+                  </div>
+                );
+              })}
           </div>
 
           {/* Scores */}
@@ -1203,31 +1266,35 @@ export default function RaceArena({
         </div>
       )}
 
-      {/* Waiting Room Overlay (Online Duel Mode) */}
+      {/* Waiting Room Overlay (Online 4-Player Mode) */}
       {mode === 'duel' && room?.status === 'waiting' && (
         <div className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65">
           <div
-            className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
+            className={`w-full max-w-xl rounded-3xl border-[3px] p-6 shadow-2xl ${
               hc
                 ? 'bg-slate-950 text-white border-amber-400'
-                : 'bg-white text-slate-900 border-slate-200'
+                : 'game-panel-gold text-slate-900'
             }`}
           >
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
                 <Users className="w-6 h-6 text-sky-600" aria-hidden="true" />
-                <h2 className="font-display text-xl font-bold">Ruang Duel Online 2 Pemain</h2>
+                <h2 className="font-display text-xl font-extrabold">
+                  Ruang Online ({roomPlayerUids.length}/4 Pemain)
+                </h2>
               </div>
-              <span className="text-xs font-semibold text-sky-600">{locationLabel}</span>
+              <span className="text-xs font-extrabold text-sky-700 bg-sky-100 px-2.5 py-1 rounded-lg">
+                {locationLabel}
+              </span>
             </div>
 
             <div
-              className={`rounded-xl border p-4 mb-5 flex items-center justify-between gap-3 ${
-                hc ? 'bg-slate-900 border-slate-700' : 'bg-sky-50 border-sky-200'
+              className={`rounded-2xl border-2 p-4 mb-5 flex items-center justify-between gap-3 ${
+                hc ? 'bg-slate-900 border-slate-700' : 'bg-sky-50 border-sky-300'
               }`}
             >
               <div>
-                <p className="text-xs font-medium opacity-75">Bagikan Kode Ruang ini ke Teman:</p>
+                <p className="text-xs font-bold opacity-75">Bagikan Kode Ruang ini (maks. 4 pemain):</p>
                 <p className="font-mono-num text-3xl font-extrabold tracking-widest text-sky-600 mt-0.5">
                   {roomCode}
                 </p>
@@ -1235,7 +1302,7 @@ export default function RaceArena({
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
+                className="btn-3d-blue inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer"
               >
                 <Copy className="w-4 h-4" aria-hidden="true" />
                 <span>{copiedCode ? 'Tersalin!' : 'Salin Kode'}</span>
@@ -1243,63 +1310,66 @@ export default function RaceArena({
             </div>
 
             <div className="grid grid-cols-2 gap-3 mb-6">
-              <div
-                className={`p-3.5 rounded-xl border ${
-                  hc ? 'border-sky-500 bg-slate-900' : 'border-sky-200 bg-slate-50'
-                }`}
-              >
-                <p className="text-xs font-semibold text-sky-600">Pemain 1 (Host)</p>
-                <p className="font-bold text-base truncate mt-1">
-                  {hostPlayer?.displayName ?? room.hostName}
-                </p>
-                <p className="text-xs mt-1">
-                  {CHARACTER_OPTIONS.find((c) => c.id === hostPlayer?.characterType)?.emoji ?? '🏃'}{' '}
-                  Siap Berlari
-                </p>
-              </div>
-
-              <div
-                className={`p-3.5 rounded-xl border ${
-                  opponentPlayer || room.guestUid
-                    ? hc
-                      ? 'border-emerald-400 bg-slate-900'
-                      : 'border-emerald-300 bg-emerald-50'
-                    : hc
-                    ? 'border-slate-700 bg-slate-900'
-                    : 'border-dashed border-slate-300 bg-slate-50'
-                }`}
-              >
-                <p className="text-xs font-semibold text-amber-600">Pemain 2 (Tamu)</p>
-                {room.guestUid ? (
-                  <>
-                    <p className="font-bold text-base truncate mt-1">
-                      {guestPlayer?.displayName ?? room.guestName}
+              {[0, 1, 2, 3].map((slotIdx) => {
+                const uid = roomPlayerUids[slotIdx];
+                const player = uid ? onlinePlayers[uid] : undefined;
+                const slotColors = [
+                  'text-sky-600 border-sky-300',
+                  'text-amber-600 border-amber-300',
+                  'text-emerald-600 border-emerald-300',
+                  'text-pink-600 border-pink-300',
+                ];
+                return (
+                  <div
+                    key={slotIdx}
+                    className={`p-3.5 rounded-2xl border-2 ${
+                      uid
+                        ? hc
+                          ? 'bg-slate-900 border-emerald-400'
+                          : `bg-white/95 ${slotColors[slotIdx]}`
+                        : hc
+                        ? 'bg-slate-900 border-dashed border-slate-700'
+                        : 'bg-white/55 border-dashed border-slate-300'
+                    }`}
+                  >
+                    <p className={`text-xs font-extrabold ${uid ? slotColors[slotIdx].split(' ')[0] : 'opacity-60'}`}>
+                      {slotIdx === 0 ? 'Pemain 1 (Host)' : `Pemain ${slotIdx + 1}`}
                     </p>
-                    <p className="text-xs text-emerald-600 font-semibold mt-1">
-                      ✓ Sudah Bergabung!
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm opacity-75 mt-2">Menunggu teman bergabung...</p>
-                )}
-              </div>
+                    {uid ? (
+                      <>
+                        <p className="font-bold text-sm sm:text-base truncate mt-1 text-slate-900">
+                          {player?.displayName ?? (slotIdx === 0 ? room.hostName : 'Pemain Baru')}
+                        </p>
+                        <p className="text-xs text-emerald-600 font-bold mt-0.5">
+                          {CHARACTER_OPTIONS.find((c) => c.id === player?.characterType)?.emoji ?? '🏃'}{' '}
+                          Siap Berlari
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs opacity-65 mt-2">Slot kosong...</p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {isHost ? (
               <button
                 type="button"
-                disabled={!room.guestUid}
+                disabled={roomPlayerUids.length < 2}
                 onClick={() => roomCode && startRaceInRoom(roomCode, 'countdown')}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-bold text-base cursor-pointer"
+                className="btn-3d-green w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl font-extrabold text-base cursor-pointer disabled:opacity-50"
               >
                 <Play className="w-5 h-5" aria-hidden="true" />
                 <span>
-                  {room.guestUid ? 'Mulai Lomba Sekarang!' : 'Menunggu Pemain ke-2 Masuk...'}
+                  {roomPlayerUids.length >= 2
+                    ? `Mulai Lomba (${roomPlayerUids.length} Pemain)!`
+                    : 'Menunggu Minimal 1 Teman Masuk...'}
                 </span>
               </button>
             ) : (
-              <div className="text-center py-3 px-4 rounded-xl bg-amber-100 text-amber-900 font-semibold text-sm">
-                Sudah masuk ruang! Menunggu Pemain 1 menekan tombol Mulai...
+              <div className="text-center py-3 px-4 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 font-bold text-sm">
+                Sudah masuk ruang ({roomPlayerUids.length}/4)! Menunggu Pemain 1 memulai lomba...
               </div>
             )}
           </div>
@@ -1423,7 +1493,57 @@ export default function RaceArena({
               8 gerbang soal berhasil ditaklukkan &amp; garis finis tercapai!
             </p>
 
-            {mode === 'local2p' ? (
+            {mode === 'duel' ? (
+              <div className="space-y-2 mb-5 text-left">
+                {[
+                  {
+                    uid: user.uid,
+                    displayName: avatar.displayName || 'Kamu',
+                    score: p1State.score,
+                    coins: p1State.coins,
+                    progress: 100,
+                    finished: true,
+                    isMe: true,
+                  },
+                  ...remoteOpponents.map((o) => ({
+                    uid: o.uid,
+                    displayName: o.displayName,
+                    score: o.score,
+                    coins: o.coins,
+                    progress: o.trackProgress,
+                    finished: o.lastAction === 'finished' || o.trackProgress >= 100,
+                    isMe: false,
+                  })),
+                ]
+                  .sort((a, b) => {
+                    if (a.finished !== b.finished) return a.finished ? -1 : 1;
+                    if (a.progress !== b.progress) return b.progress - a.progress;
+                    return b.score - a.score;
+                  })
+                  .map((r, idx) => (
+                    <div
+                      key={r.uid}
+                      className={`px-3.5 py-2.5 rounded-xl border-2 flex items-center justify-between gap-2 ${
+                        r.isMe
+                          ? 'border-sky-400 bg-sky-50 text-slate-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-900'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono-num font-extrabold text-sm w-7 text-amber-600">
+                          #{idx + 1}
+                        </span>
+                        <span className="font-bold text-sm truncate">
+                          {r.displayName} {r.isMe ? '(Kamu)' : ''}
+                        </span>
+                      </div>
+                      <span className="font-mono-num text-xs font-extrabold text-sky-700 shrink-0">
+                        {r.score.toLocaleString('id-ID')} pts · {r.coins}🪙
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            ) : mode === 'local2p' ? (
               <div className="grid grid-cols-2 gap-3 mb-5 text-left">
                 <div
                   className={`p-3.5 rounded-xl border ${
@@ -1502,15 +1622,15 @@ export default function RaceArena({
               <button
                 type="button"
                 onClick={onOpenLeaderboard}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm cursor-pointer"
+                className="btn-3d-gold flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-extrabold text-sm cursor-pointer"
               >
                 <Trophy className="w-4 h-4" aria-hidden="true" />
-                <span>Papan Skor</span>
+                <span>Lihat Papan Skor</span>
               </button>
               <button
                 type="button"
                 onClick={onExit}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer"
+                className="btn-3d-blue flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-extrabold text-sm cursor-pointer"
               >
                 <span>Kembali ke Lobi</span>
               </button>

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
+  ArrowLeft,
   ArrowRight,
-  Award,
   BookOpen,
+  Check,
   Coins,
   Gamepad2,
   LogIn,
@@ -11,15 +12,25 @@ import {
   MapPin,
   Play,
   PlusCircle,
-  Trophy,
+  Sparkles,
   Users,
   Vibrate,
   Zap,
 } from 'lucide-react';
+import stadiumLobbyBg from './assets/images/stadium_lobby_bg_1798327747710.jpg';
+import trackBeachImg from './assets/images/track_beach_card_1798327748781.jpg';
+import trackStadiumImg from './assets/images/track_stadium_card_1798327747657.jpg';
 import CustomizationStudio from './components/CustomizationStudio';
+import {
+  CharacterIcon,
+  CityRoadArtwork,
+  ForestTrackArtwork,
+  LariPintarLogo,
+  StatIcon,
+  SubjectIcon,
+} from './components/GameIcons';
 import HapticBanner from './components/HapticBanner';
 import LeaderboardModal from './components/LeaderboardModal';
-import { LobbyHeader, type LobbyTab } from './components/LobbyHeader';
 import RaceArena from './components/RaceArena';
 import TutorialModal from './components/TutorialModal';
 import { LOCATION_OPTIONS, SUBJECT_OPTIONS } from './data/questions';
@@ -33,7 +44,6 @@ import {
   subscribeLeaderboard,
   subscribeWaitingRooms,
 } from './services/raceService';
-import PreviewCanvas from './three/PreviewCanvas';
 import {
   AccessibilitySettings,
   AvatarConfig,
@@ -54,22 +64,72 @@ const DEFAULT_P2_AVATAR: AvatarConfig = {
   accessory: 'cap',
 };
 
+const SUBJECT_STYLES: Record<
+  SubjectId,
+  { active: string; idle: string; badge: string }
+> = {
+  all: {
+    active: 'bg-gradient-to-b from-sky-400 via-sky-500 to-blue-600 text-white border-amber-300 ring-2 ring-amber-300 shadow-[0_5px_0_#1e3a8a]',
+    idle: 'bg-gradient-to-b from-sky-500 to-blue-600 text-white border-sky-300/80 shadow-[0_4px_0_#1e40af] hover:brightness-105',
+    badge: 'text-sky-100',
+  },
+  bahasa_indonesia: {
+    active: 'bg-gradient-to-b from-rose-400 via-rose-500 to-red-600 text-white border-amber-300 ring-2 ring-amber-300 shadow-[0_5px_0_#7f1d1d]',
+    idle: 'bg-gradient-to-b from-rose-500 to-red-600 text-white border-rose-300/80 shadow-[0_4px_0_#991b1b] hover:brightness-105',
+    badge: 'text-rose-100',
+  },
+  matematika: {
+    active: 'bg-gradient-to-b from-cyan-400 via-sky-500 to-teal-600 text-white border-amber-300 ring-2 ring-amber-300 shadow-[0_5px_0_#115e59]',
+    idle: 'bg-gradient-to-b from-cyan-500 to-teal-600 text-white border-cyan-300/80 shadow-[0_4px_0_#155e75] hover:brightness-105',
+    badge: 'text-cyan-100',
+  },
+  ipa: {
+    active: 'bg-gradient-to-b from-emerald-400 via-green-500 to-emerald-700 text-white border-amber-300 ring-2 ring-amber-300 shadow-[0_5px_0_#14532d]',
+    idle: 'bg-gradient-to-b from-emerald-500 to-green-600 text-white border-emerald-300/80 shadow-[0_4px_0_#166534] hover:brightness-105',
+    badge: 'text-emerald-100',
+  },
+  ips: {
+    active: 'bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 text-slate-950 border-white ring-2 ring-white shadow-[0_5px_0_#9a3412]',
+    idle: 'bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 border-amber-200 shadow-[0_4px_0_#b45309] hover:brightness-105',
+    badge: 'text-amber-950/80',
+  },
+  pancasila: {
+    active: 'bg-gradient-to-b from-slate-500 via-slate-600 to-slate-800 text-white border-amber-300 ring-2 ring-amber-300 shadow-[0_5px_0_#0f172a]',
+    idle: 'bg-gradient-to-b from-slate-500 to-slate-700 text-white border-slate-300/80 shadow-[0_4px_0_#1e293b] hover:brightness-105',
+    badge: 'text-slate-200',
+  },
+};
+
+const LOCATION_MEDIA: Record<LocationId, string | null> = {
+  track: trackStadiumImg,
+  city: null,
+  beach: trackBeachImg,
+  forest: null,
+};
+
 type ActiveRaceSession =
   | { mode: 'duel'; roomCode: string }
   | { mode: 'local2p'; subject: SubjectId; location: LocationId }
   | { mode: 'solo'; subject: SubjectId; location: LocationId }
   | null;
 
+type LobbyStep = 1 | 2 | 3 | 4;
+
+const LOBBY_STEPS: { id: LobbyStep; label: string; shortLabel: string }[] = [
+  { id: 1, label: 'Karakter 3D', shortLabel: 'Karakter' },
+  { id: 2, label: 'Pilih Materi', shortLabel: 'Materi' },
+  { id: 3, label: 'Pilih Lintasan', shortLabel: 'Lintasan' },
+  { id: 4, label: 'Mulai Lomba', shortLabel: 'Main' },
+];
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [lobbyTab, setLobbyTab] = useState<LobbyTab>('lobby');
-  const bgmRef = useRef<HTMLAudioElement | null>(null);
-  const raceBgmRef = useRef<HTMLAudioElement | null>(null);
   const [avatar, setAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
   const [p2Avatar, setP2Avatar] = useState<AvatarConfig>(DEFAULT_P2_AVATAR);
   const [editingPlayer, setEditingPlayer] = useState<1 | 2>(1);
+  const [lobbyStep, setLobbyStep] = useState<LobbyStep>(1);
 
   const [selectedSubject, setSelectedSubject] = useState<SubjectId>('all');
   const [selectedLocation, setSelectedLocation] = useState<LocationId>('track');
@@ -92,53 +152,6 @@ export default function App() {
     soundEnabled: true,
   });
 
-  useEffect(() => {
-    if (!raceBgmRef.current) {
-      const audio = new Audio('/race-bgm.mp3');
-      audio.loop = true;
-      audio.volume = 0.35;
-      raceBgmRef.current = audio;
-    }
-    const audio = raceBgmRef.current;
-    const shouldPlay = accessibility.soundEnabled && Boolean(activeRace);
-    if (shouldPlay) {
-      const tryPlay = () => {
-        void audio.play().catch(() => {});
-      };
-      tryPlay();
-      window.addEventListener('pointerdown', tryPlay, { once: true });
-      return () => window.removeEventListener('pointerdown', tryPlay);
-    } else {
-      audio.pause();
-      if (!activeRace) audio.currentTime = 0;
-    }
-  }, [accessibility.soundEnabled, activeRace]);
-
-  useEffect(() => {
-    if (!bgmRef.current) {
-      const audio = new Audio('/lobby-bgm.mp3');
-      audio.loop = true;
-      audio.volume = 0.35;
-      bgmRef.current = audio;
-    }
-    const audio = bgmRef.current;
-    const shouldPlay =
-      accessibility.soundEnabled &&
-      !activeRace &&
-      (!user || lobbyTab === 'character');
-
-    if (shouldPlay) {
-      const tryPlay = () => {
-        void audio.play().catch(() => {});
-      };
-      tryPlay();
-      window.addEventListener('pointerdown', tryPlay, { once: true });
-      return () => window.removeEventListener('pointerdown', tryPlay);
-    } else {
-      audio.pause();
-    }
-  }, [accessibility.soundEnabled, activeRace, user, lobbyTab]);
-
   // Listen to Firebase Auth state
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
@@ -156,7 +169,6 @@ export default function App() {
             accessory: prof.accessory,
           });
 
-          // Show visual tutorial modal automatically on user's first login
           try {
             const seenKey = `lari_pintar_tutorial_seen_${u.uid}`;
             if (window.localStorage.getItem(seenKey) !== '1') {
@@ -170,6 +182,7 @@ export default function App() {
         }
       } else {
         setProfile(null);
+        setShowLeaderboard(false);
       }
     });
     return () => unsub();
@@ -219,6 +232,8 @@ export default function App() {
 
   const handleLogout = async () => {
     setActiveRace(null);
+    setShowLeaderboard(false);
+    setLobbyStep(1);
     await signOut(auth);
   };
 
@@ -241,10 +256,11 @@ export default function App() {
     if (!user) return;
     setErrorMsg(null);
     setBusyAction(true);
+    setShowLeaderboard(false);
     try {
       await saveUserAvatar(user.uid, avatar);
       const code = await createRaceRoom(user, avatar, selectedSubject, selectedLocation);
-      triggerHaptic('start', accessibility.vibrationEnabled, `Ruang ${code} Dibuat`);
+      triggerHaptic('start', accessibility.vibrationEnabled, `Ruang ${code} Dibuat (Maks. 4 Pemain)`);
       setActiveRace({ mode: 'duel', roomCode: code });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal membuat ruang lomba.');
@@ -262,6 +278,7 @@ export default function App() {
     }
     setErrorMsg(null);
     setBusyAction(true);
+    setShowLeaderboard(false);
     try {
       await saveUserAvatar(user.uid, avatar);
       const code = await joinRaceRoom(user, avatar, targetCode);
@@ -278,6 +295,7 @@ export default function App() {
     if (!user) return;
     setErrorMsg(null);
     setBusyAction(true);
+    setShowLeaderboard(false);
     try {
       await saveUserAvatar(user.uid, avatar);
       triggerHaptic('start', accessibility.vibrationEnabled, 'Mulai Duel 1 Layar 2 Pemain!');
@@ -297,6 +315,7 @@ export default function App() {
     if (!user) return;
     setErrorMsg(null);
     setBusyAction(true);
+    setShowLeaderboard(false);
     try {
       await saveUserAvatar(user.uid, avatar);
       triggerHaptic('start', accessibility.vibrationEnabled, 'Mulai Lari Latihan');
@@ -312,27 +331,148 @@ export default function App() {
     }
   };
 
+  const goToStep = (step: LobbyStep) => {
+    setLobbyStep(step);
+    setErrorMsg(null);
+    triggerHaptic('tap', accessibility.vibrationEnabled);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const hc = accessibility.highContrast;
   const lt = accessibility.largeText;
+  const selectedSubjectMeta =
+    SUBJECT_OPTIONS.find((s) => s.id === selectedSubject) ?? SUBJECT_OPTIONS[0];
+  const selectedLocationMeta =
+    LOCATION_OPTIONS.find((l) => l.id === selectedLocation) ?? LOCATION_OPTIONS[0];
+
+  if (authReady && !user) {
+    return (
+      <div className="min-h-screen w-full relative overflow-hidden bg-sky-300 flex flex-col">
+        {/* Full-bleed custom Login Hero Artwork */}
+        <img
+          src="/assets/aistudio/Gemini_Generated_Image_87bb4067b21697d1_5fd2b41a.jpeg"
+          alt="Lari Pintar — Petualangan Berlari & Belajar"
+          referrerPolicy="no-referrer"
+          className="fixed inset-0 w-full h-full object-cover object-left lg:object-center select-none pointer-events-none"
+        />
+        {/* Subtle scrim on mobile for crisp contrast below the artwork */}
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 bg-gradient-to-t from-sky-950/65 via-sky-900/10 to-transparent lg:bg-gradient-to-l lg:from-sky-950/20 lg:via-transparent lg:to-transparent pointer-events-none"
+        />
+
+        {/* Compact top-right accessibility controls */}
+        <div className="relative z-20 flex justify-end p-3 sm:p-5">
+          <HapticBanner settings={accessibility} onChange={setAccessibility} />
+        </div>
+
+        {/* Floating gold-trimmed Login Card nestled in the open sky on the right */}
+        <main className="relative z-20 flex-1 flex items-end lg:items-center justify-center lg:justify-end px-4 sm:px-8 lg:pr-14 pb-8 lg:pb-12">
+          <section
+            className={`w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl ${
+              hc
+                ? 'game-panel-gold-dark text-white'
+                : 'game-panel-gold text-slate-900 backdrop-blur-md bg-white/88'
+            }`}
+          >
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-sky-700">
+                Asesmen Edukasi SMPLB · Ramah Tunarungu
+              </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight mt-1">
+                Siap Berlari &amp; Belajar?
+              </h1>
+              <p
+                className={`mt-1.5 leading-relaxed font-medium ${
+                  lt ? 'text-base' : 'text-sm'
+                } ${hc ? 'text-slate-200' : 'text-slate-700'}`}
+              >
+                Masuk untuk mulai memilih karakter 3D, menjawab 8 soal seru, dan berlomba langsung hingga 4 pemain online!
+              </p>
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-900 px-3.5 py-2.5 text-xs font-bold"
+              >
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2">
+              <div
+                className={`p-2.5 rounded-2xl border-2 text-center ${
+                  hc ? 'bg-slate-900 border-amber-400' : 'bg-sky-50/95 border-sky-200'
+                }`}
+              >
+                <Users className="w-5 h-5 text-sky-600 mx-auto mb-1" aria-hidden="true" />
+                <p className="text-[11px] font-extrabold leading-tight">Online 4 Pemain</p>
+              </div>
+              <div
+                className={`p-2.5 rounded-2xl border-2 text-center ${
+                  hc ? 'bg-slate-900 border-amber-400' : 'bg-amber-50/95 border-amber-200'
+                }`}
+              >
+                <Zap className="w-5 h-5 text-amber-600 mx-auto mb-1" aria-hidden="true" />
+                <p className="text-[11px] font-extrabold leading-tight">Koin &amp; Turbo</p>
+              </div>
+              <div
+                className={`p-2.5 rounded-2xl border-2 text-center ${
+                  hc ? 'bg-slate-900 border-amber-400' : 'bg-emerald-50/95 border-emerald-200'
+                }`}
+              >
+                <Vibrate className="w-5 h-5 text-emerald-600 mx-auto mb-1" aria-hidden="true" />
+                <p className="text-[11px] font-extrabold leading-tight">Sinyal Getar</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogin}
+              disabled={busyAction}
+              className="btn-3d-gold w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-base cursor-pointer disabled:opacity-70"
+            >
+              <LogIn className="w-5 h-5" aria-hidden="true" />
+              <span>{busyAction ? 'Membuka Google...' : 'Masuk dengan Google'}</span>
+              <ArrowRight className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`min-h-screen transition-colors ${
-        hc
-          ? 'bg-slate-950 text-white'
-          : user && !activeRace
-          ? 'bg-cover bg-center bg-fixed text-slate-900'
-          : 'bg-slate-50 text-slate-900'
+      className={`min-h-screen relative transition-colors ${
+        hc ? 'bg-slate-950 text-white' : 'bg-sky-200 text-slate-900'
       }`}
-      style={!hc && user && !activeRace ? { backgroundImage: "url('/login-bg.jpg')" } : undefined}
     >
-      {/* Top Bar Contract: 3 zones separated cleanly */}
-      {activeRace && (
+      {/* Bright Cartoon 3D Stadium Backdrop */}
+      {!activeRace && !hc && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+        >
+          <img
+            src={stadiumLobbyBg}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-sky-500/20 via-transparent to-sky-900/25" />
+        </div>
+      )}
+
+      {/* Top Game Navigation Header (No Leaderboard before playing!) */}
       <header
-        className={`sticky top-0 z-40 h-16 border-b px-4 sm:px-6 flex items-center justify-between gap-8 ${
+        className={`sticky top-0 z-40 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3 sm:gap-6 ${
           hc
-            ? 'bg-slate-950 border-amber-400 text-white'
-            : 'bg-white border-slate-200 text-slate-900'
+            ? 'bg-slate-950/95 border-b-2 border-amber-400 text-white'
+            : activeRace
+            ? 'bg-sky-900 border-b-2 border-amber-300 text-white shadow-md'
+            : 'bg-gradient-to-b from-sky-900/65 to-transparent'
         }`}
       >
         <a
@@ -340,65 +480,87 @@ export default function App() {
           onClick={(e) => {
             e.preventDefault();
             setActiveRace(null);
+            setShowLeaderboard(false);
+            setLobbyStep(1);
           }}
-          className="font-display text-lg sm:text-xl font-extrabold tracking-tight whitespace-nowrap shrink-0 text-sky-600"
+          className="whitespace-nowrap shrink-0"
         >
-          Lari Pintar 3D
+          <LariPintarLogo compact />
         </a>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-semibold">
-          {!activeRace && user && (
-            <>
-              <a
-                href="#lobi-lomba"
-                className="hover:text-sky-600 transition-colors whitespace-nowrap shrink-0"
-              >
-                Lobi Lomba
-              </a>
-              <a
-                href="#kustomisasi"
-                className="hover:text-sky-600 transition-colors whitespace-nowrap shrink-0"
-              >
-                Karakter 3D
-              </a>
-            </>
-          )}
-          {user && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowTutorial(true)}
-                className="hover:text-sky-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Tutorial
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowLeaderboard(true)}
-                className="hover:text-sky-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Papan Skor
-              </button>
-            </>
-          )}
-        </nav>
-      </header>
-      )}
+        {/* Desktop Navigation: Sequential 4 Steps + Tutorial only */}
+        {user && (
+          <nav
+            aria-label="Navigasi Tahapan Lomba"
+            className={`hidden md:flex items-center gap-1.5 px-2 py-1.5 rounded-2xl ${
+              hc ? 'bg-slate-900 border-2 border-amber-400' : 'game-panel-nav'
+            }`}
+          >
+            {!activeRace &&
+              LOBBY_STEPS.map((st) => {
+                const isActive = lobbyStep === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => goToStep(st.id)}
+                    className={`px-3.5 py-1.5 rounded-xl text-sm font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                      isActive ? 'btn-3d-gold' : 'text-white hover:bg-white/15'
+                    }`}
+                  >
+                    {st.id}. {st.shortLabel}
+                  </button>
+                );
+              })}
+            <button
+              type="button"
+              onClick={() => {
+                unlockAudio();
+                setShowTutorial(true);
+              }}
+              className="px-3.5 py-1.5 rounded-xl text-sm font-extrabold text-white hover:bg-white/15 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              Tutorial
+            </button>
+          </nav>
+        )}
 
-      {user && !activeRace && (
-        <LobbyHeader
-          activeTab={lobbyTab}
-          onTabChange={setLobbyTab}
-          onOpenTutorial={() => {
-            unlockAudio();
-            setShowTutorial(true);
-          }}
-          onOpenLeaderboard={() => setShowLeaderboard(true)}
-          onLogout={handleLogout}
-          totalCoins={profile?.totalCoins ?? 0}
-          highContrast={hc}
-        />
-      )}
+        {/* Coin Balance (read-only) + Keluar / Masuk Google */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {user && !activeRace && (
+            <div
+              title="Total Koin"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/75 border-2 border-amber-300 text-amber-200 shadow-md"
+            >
+              <Coins className="w-4 h-4 text-amber-400" aria-hidden="true" />
+              <span className="font-mono-num text-sm font-extrabold text-white">
+                {profile?.totalCoins ?? 0}
+              </span>
+            </div>
+          )}
+
+          {user ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="btn-3d-red inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogin}
+              disabled={busyAction}
+              className="btn-3d-gold inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" aria-hidden="true" />
+              <span>Masuk Google</span>
+            </button>
+          )}
+        </div>
+      </header>
 
       {/* Active 3D Race Arena */}
       {user && activeRace ? (
@@ -421,6 +583,7 @@ export default function App() {
             accessibility={accessibility}
             onExit={() => {
               setActiveRace(null);
+              setShowLeaderboard(false);
               if (user) {
                 void ensureUserProfile(user).then(setProfile);
               }
@@ -429,265 +592,192 @@ export default function App() {
           />
         </>
       ) : (
-        <main id="top" className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-          {/* Accessibility & Haptics Bar */}
-          {user && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <HapticBanner settings={accessibility} onChange={setAccessibility} />
-              <div className="flex items-center gap-2 md:hidden">
+        <main id="top" className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 pt-2 pb-10 space-y-4">
+          {/* Accessibility & Mobile Quick Nav Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {user && (
+              <div className="flex flex-wrap items-center gap-1.5 md:hidden">
                 <button
                   type="button"
                   onClick={() => {
                     unlockAudio();
                     setShowTutorial(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                  className="btn-3d-green px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <BookOpen className="w-4 h-4" aria-hidden="true" />
-                  <span>Tutorial</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowLeaderboard(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Trophy className="w-4 h-4" aria-hidden="true" />
-                  <span>Papan Skor</span>
+                  Tutorial
                 </button>
               </div>
+            )}
+            <div className="ml-auto">
+              <HapticBanner settings={accessibility} onChange={setAccessibility} />
             </div>
-          )}
+          </div>
 
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-300 bg-rose-50 text-rose-900 px-4 py-3 text-sm font-semibold"
+              className="rounded-2xl border-2 border-rose-500 bg-rose-50/95 text-rose-900 px-4 py-3 text-sm font-bold shadow-md"
             >
               {errorMsg}
             </div>
           )}
 
           {!authReady ? (
-            <div className="py-20 text-center text-sm font-medium opacity-70">
-              Menghubungkan ke server lomba real-time...
+            <div className={`rounded-3xl p-16 text-center font-bold text-base ${hc ? 'game-panel-gold-dark' : 'game-panel-gold'}`}>
+              Menghubungkan ke arena lomba real-time...
             </div>
-          ) : !user ? (
-            /* Welcome Gate before Google Sign-In */
-            <section
-              className="fixed inset-0 z-40 overflow-y-auto flex items-center justify-center lg:justify-end p-4 sm:p-8 lg:p-12 bg-cover bg-center"
-              style={{ backgroundImage: "url('/login-bg.jpg')" }}
-            >
-              <div className="fixed inset-0 bg-gradient-to-r from-sky-950/15 via-transparent to-slate-900/25 pointer-events-none" />
-
-              <div
-                className={`relative z-10 w-full max-w-md rounded-3xl border-2 p-6 sm:p-7 shadow-2xl backdrop-blur-md my-auto ${
-                  hc
-                    ? 'bg-slate-900/95 border-amber-400 text-white'
-                    : 'bg-white/88 border-white/90 text-slate-800'
-                }`}
-              >
-                {errorMsg && (
-                  <div
-                    role="alert"
-                    className="mb-4 rounded-2xl border border-rose-300 bg-rose-50 text-rose-900 px-3.5 py-2.5 text-xs font-semibold"
-                  >
-                    {errorMsg}
-                  </div>
-                )}
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-center tracking-tight mb-5">
-                  MASUK KE GAME
-                </h1>
-
-                <div className="space-y-3">
-                  <button
-                    type="button"
-                    onClick={handleLogin}
-                    disabled={busyAction}
-                    className={`w-full flex items-center justify-center gap-3 px-5 py-3 rounded-full font-bold text-sm sm:text-base shadow-sm border transition-all cursor-pointer ${
-                      hc
-                        ? 'bg-slate-800 hover:bg-slate-700 border-amber-400 text-white'
-                        : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'
-                    }`}
-                  >
-                    <LogIn className="w-5 h-5 text-sky-600" aria-hidden="true" />
-                    <span>{busyAction ? 'Membuka Google...' : 'Masuk dengan Google'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleLogin}
-                    disabled={busyAction}
-                    className="w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-orange-500/30 transition-all cursor-pointer"
-                  >
-                    <span>{busyAction ? 'MEMBUKA GOOGLE...' : 'MULAI BERMAIN'}</span>
-                    <ArrowRight className="w-5 h-5" aria-hidden="true" />
-                  </button>
-                </div>
-
-                <p
-                  className={`mt-4 text-center leading-relaxed ${
-                    lt ? 'text-sm' : 'text-xs sm:text-[13px]'
-                  } ${hc ? 'text-slate-200' : 'text-slate-600'}`}
-                >
-                  Jawab 8 soal pilihan ganda (A–D) seputar Bahasa Indonesia, Matematika, IPA, IPS,
-                  dan Pendidikan Pancasila agar karakter 3D kamu terus melaju ke garis finis.
-                  Dilengkapi koin bonus, booster turbo, dan notifikasi getaran visual!
-                </p>
-
-                <div className="grid grid-cols-3 gap-2.5 mt-5">
-                  <div
-                    className={`p-2.5 rounded-2xl border text-center ${
-                      hc ? 'bg-slate-950/90 border-slate-700' : 'bg-sky-50/90 border-sky-100'
-                    }`}
-                  >
-                    <Users className="w-5 h-5 text-sky-600 mx-auto mb-1" aria-hidden="true" />
-                    <p className="font-bold text-[11px] leading-tight">Duel 2 Pemain Langsung</p>
-                    <p className="text-[10px] opacity-75 mt-1 leading-snug">
-                      Sinkronisasi Firebase real-time.
-                    </p>
-                  </div>
-                  <div
-                    className={`p-2.5 rounded-2xl border text-center ${
-                      hc ? 'bg-slate-950/90 border-slate-700' : 'bg-amber-50/90 border-amber-100'
-                    }`}
-                  >
-                    <Zap className="w-5 h-5 text-amber-500 mx-auto mb-1" aria-hidden="true" />
-                    <p className="font-bold text-[11px] leading-tight">Koin &amp; Booster Turbo</p>
-                    <p className="text-[10px] opacity-75 mt-1 leading-snug">
-                      Kumpulkan koin &amp; lari super cepat.
-                    </p>
-                  </div>
-                  <div
-                    className={`p-2.5 rounded-2xl border text-center ${
-                      hc ? 'bg-slate-950/90 border-slate-700' : 'bg-emerald-50/90 border-emerald-100'
-                    }`}
-                  >
-                    <Vibrate className="w-5 h-5 text-emerald-600 mx-auto mb-1" aria-hidden="true" />
-                    <p className="font-bold text-[11px] leading-tight">Notifikasi Getaran</p>
-                    <p className="text-[10px] opacity-75 mt-1 leading-snug">
-                      Sinyal visual ramah tunarungu.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
           ) : (
-            /* Authenticated Lobby + Customization */
+            /* 4 Sequential Pre-Race Lobby Pages */
             <>
-              {lobbyTab === 'lobby' && (
-                <>
-                  {/* Runner Stats Strip */}
-              <section
-                aria-label="Ringkasan Prestasi Pelari"
-                className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
-              >
-                <div
-                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
-                    hc
-                      ? 'bg-slate-900 border-amber-400'
-                      : 'bg-gradient-to-br from-amber-50 to-white border-amber-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                    <Trophy className="w-4 h-4 text-amber-500" aria-hidden="true" />
-                    <span>Total Menang</span>
-                  </div>
-                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5 text-amber-950 dark:text-white">
-                    {profile?.totalWins ?? 0}
-                  </p>
-                </div>
-
-                <div
-                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
-                    hc
-                      ? 'bg-slate-900 border-amber-400'
-                      : 'bg-gradient-to-br from-orange-50 to-white border-orange-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-orange-700">
-                    <Coins className="w-4 h-4 text-amber-500" aria-hidden="true" />
-                    <span>Total Koin</span>
-                  </div>
-                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5">
-                    {profile?.totalCoins ?? 0}
-                  </p>
-                </div>
-
-                <div
-                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
-                    hc
-                      ? 'bg-slate-900 border-amber-400'
-                      : 'bg-gradient-to-br from-sky-50 to-white border-sky-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-700">
-                    <Award className="w-4 h-4 text-sky-600" aria-hidden="true" />
-                    <span>Skor Terbaik</span>
-                  </div>
-                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5 text-sky-600">
-                    {(profile?.bestScore ?? 0).toLocaleString('id-ID')}
-                  </p>
-                </div>
-
-                <div
-                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${
-                    hc
-                      ? 'bg-slate-900 border-amber-400'
-                      : 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
-                    <Play className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                    <span>Lomba Selesai</span>
-                  </div>
-                  <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1.5">
-                    {profile?.gamesPlayed ?? 0}
-                  </p>
-                </div>
-              </section>
-
-              {/* Lobby: Subject Selection + Create/Join 2-Player Room */}
-              <section
-                id="lobi-lomba"
-                className={`rounded-2xl border p-5 sm:p-6 shadow-sm ${
-                  hc ? 'bg-slate-900 border-amber-400' : 'bg-white border-slate-200'
+              {/* Glossy 4-Step Sequential Progress Bar */}
+              <div
+                aria-label="Langkah Persiapan Lomba"
+                className={`rounded-2xl p-2 sm:p-2.5 grid grid-cols-4 gap-1.5 sm:gap-2.5 ${
+                  hc ? 'bg-slate-900 border-2 border-amber-400' : 'game-panel-nav'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                  <div>
-                    <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
-                      Arena Lomba Lari 8 Soal
-                    </h1>
-                    <p className={`text-sm mt-0.5 ${hc ? 'text-slate-300' : 'text-slate-600'}`}>
-                      Pilih materi pelajaran, lalu buat ruang duel 2 pemain atau gabung dengan teman.
+                {LOBBY_STEPS.map((st) => {
+                  const isCurrent = lobbyStep === st.id;
+                  const isDone = lobbyStep > st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => goToStep(st.id)}
+                      className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl font-extrabold text-xs sm:text-sm cursor-pointer transition-all ${
+                        isCurrent
+                          ? 'btn-3d-gold scale-[1.01]'
+                          : isDone
+                          ? 'bg-emerald-500/90 text-white border border-emerald-300 shadow-sm hover:brightness-105'
+                          : 'bg-white/10 text-white/85 border border-white/15 hover:bg-white/20'
+                      }`}
+                    >
+                      <span
+                        className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[11px] font-mono-num font-black shrink-0 ${
+                          isCurrent
+                            ? 'bg-amber-950/20 text-slate-950'
+                            : isDone
+                            ? 'bg-white text-emerald-700'
+                            : 'bg-white/20 text-white'
+                        }`}
+                      >
+                        {isDone ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : st.id}
+                      </span>
+                      <span className="truncate hidden sm:inline">{st.label}</span>
+                      <span className="truncate sm:hidden">{st.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* ================================================================= */}
+              {/* PAGE 1: PILIH & HIAS KARAKTER 3D                                  */}
+              {/* ================================================================= */}
+              {lobbyStep === 1 && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div
+                      role="tablist"
+                      aria-label="Pilih pemain yang dikustomisasi"
+                      className={`inline-flex rounded-2xl p-1.5 gap-1.5 ${
+                        hc ? 'bg-slate-900 border-2 border-amber-400' : 'game-panel-nav'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={editingPlayer === 1}
+                        onClick={() => {
+                          setEditingPlayer(1);
+                          triggerHaptic('tap', accessibility.vibrationEnabled);
+                        }}
+                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all whitespace-nowrap ${
+                          editingPlayer === 1 ? 'btn-3d-gold' : 'text-white hover:bg-white/15'
+                        }`}
+                      >
+                        Pemain 1 ({avatar.displayName || 'Pelari 1'})
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={editingPlayer === 2}
+                        onClick={() => {
+                          setEditingPlayer(2);
+                          triggerHaptic('tap', accessibility.vibrationEnabled);
+                        }}
+                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all whitespace-nowrap ${
+                          editingPlayer === 2 ? 'btn-3d-red' : 'text-white hover:bg-white/15'
+                        }`}
+                      >
+                        Pemain 2 ({p2Avatar.displayName || 'Pelari 2'})
+                      </button>
+                    </div>
+                    <p
+                      className={`text-xs font-bold px-3 py-1.5 rounded-xl ${
+                        hc
+                          ? 'text-slate-200 bg-slate-900 border border-slate-700'
+                          : 'text-white bg-slate-900/55'
+                      }`}
+                    >
+                      Halaman 1 dari 4 ·{' '}
+                      {editingPlayer === 1
+                        ? 'Tampilan Pemain 1 tersimpan ke akun.'
+                        : 'Tampilan Pemain 2 dipakai saat Duel 1 Layar.'}
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowLeaderboard(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm cursor-pointer transition-colors"
-                  >
-                    <Trophy className="w-4 h-4" aria-hidden="true" />
-                    <span>Lihat Papan Skor</span>
-                  </button>
-                </div>
+                  <CustomizationStudio
+                    avatar={editingPlayer === 1 ? avatar : p2Avatar}
+                    onChange={editingPlayer === 1 ? setAvatar : setP2Avatar}
+                    onSaveProfile={editingPlayer === 1 ? handleSaveAvatar : undefined}
+                    saving={savingAvatar}
+                    savedToast={savedToast}
+                    accessibility={accessibility}
+                  />
 
-                {/* Subject Filter Tabs */}
-                <div className="mb-6">
-                  <p className="text-sm font-bold mb-2.5">Pilih Materi Ujian:</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    {SUBJECT_OPTIONS.map((s, idx) => {
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleSaveAvatar();
+                        goToStep(2);
+                      }}
+                      className="btn-3d-gold inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm sm:text-base cursor-pointer"
+                    >
+                      <span>Lanjut ke Pilih Materi</span>
+                      <ArrowRight className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ================================================================= */}
+              {/* PAGE 2: PILIH MATERI SOAL                                         */}
+              {/* ================================================================= */}
+              {lobbyStep === 2 && (
+                <section
+                  className={`rounded-3xl p-5 sm:p-7 space-y-6 ${
+                    hc ? 'game-panel-gold-dark text-white' : 'game-panel-gold text-slate-900'
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-sky-600 mb-1">
+                      Halaman 2 dari 4
+                    </p>
+                    <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+                      <BookOpen className="w-7 h-7 text-sky-600" aria-hidden="true" />
+                      <span>Pilih Materi Ujian Lomba</span>
+                    </h1>
+                    <p className={`text-sm font-medium mt-1 ${hc ? 'text-slate-300' : 'text-slate-700'}`}>
+                      Pilih satu mata pelajaran atau campuran 5 mapel. Setiap pemain akan mendapat soal yang berbeda!
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+                    {SUBJECT_OPTIONS.map((s) => {
                       const active = selectedSubject === s.id;
-                      const gradients = [
-                        'from-sky-500 to-blue-600',
-                        'from-rose-500 to-red-600',
-                        'from-cyan-500 to-teal-600',
-                        'from-emerald-500 to-green-600',
-                        'from-amber-500 to-orange-600',
-                        'from-indigo-500 to-slate-700',
-                      ];
-                      const grad = gradients[idx % gradients.length];
+                      const style = SUBJECT_STYLES[s.id];
                       return (
                         <button
                           key={s.id}
@@ -696,43 +786,79 @@ export default function App() {
                             setSelectedSubject(s.id);
                             triggerHaptic('tap', accessibility.vibrationEnabled);
                           }}
-                          className={`flex flex-col items-start p-3.5 rounded-2xl border text-left transition-all cursor-pointer shadow-sm hover:-translate-y-0.5 ${
-                            hc
-                              ? active
-                                ? 'bg-amber-400 text-slate-950 border-amber-300'
-                                : 'bg-slate-950 text-white border-slate-700 hover:border-amber-400'
-                              : active
-                              ? `bg-gradient-to-br ${grad} text-white border-white/60 ring-4 ring-sky-300/60 shadow-lg scale-[1.02]`
-                              : `bg-gradient-to-br ${grad} text-white/95 border-white/20 opacity-85 hover:opacity-100`
+                          className={`relative flex flex-col items-start p-4 sm:p-5 rounded-2xl border-2 text-left transition-all cursor-pointer min-h-[132px] ${
+                            active
+                              ? `${style.active} scale-[1.02]`
+                              : hc
+                              ? 'bg-slate-900 text-white border-slate-700 hover:border-amber-400'
+                              : style.idle
                           }`}
                         >
-                          <span className="text-2xl mb-1.5 drop-shadow-sm" aria-hidden="true">
-                            {s.icon}
+                          {active && (
+                            <span className="absolute top-3 right-3 w-6 h-6 rounded-full bg-white text-emerald-600 flex items-center justify-center shadow">
+                              <Check className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                          )}
+                          <div className="mb-3">
+                            <SubjectIcon id={s.id} />
+                          </div>
+                          <span className="text-base font-extrabold leading-tight">{s.label}</span>
+                          <span className={`text-xs sm:text-sm font-medium mt-1 leading-snug ${hc && !active ? 'text-slate-300' : style.badge}`}>
+                            {s.topic}
                           </span>
-                          <span className="text-sm font-extrabold leading-tight">{s.label}</span>
-                          <span className="text-[11px] opacity-90 mt-0.5">{s.topic}</span>
                         </button>
                       );
                     })}
                   </div>
-                </div>
 
-                {/* Location Selector (4 3D Environments) */}
-                <div className="mb-6">
-                  <p className="text-sm font-bold mb-2.5 flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-sky-600" aria-hidden="true" />
-                    <span>Pilih Lokasi Lintasan 3D:</span>
-                  </p>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    {LOCATION_OPTIONS.map((loc, idx) => {
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="btn-3d-blue inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-extrabold text-sm cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      <span>Kembali: Karakter</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      className="btn-3d-gold inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm sm:text-base cursor-pointer"
+                    >
+                      <span>Lanjut ke Pilih Lintasan</span>
+                      <ArrowRight className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {/* ================================================================= */}
+              {/* PAGE 3: PILIH LOKASI LINTASAN 3D                                  */}
+              {/* ================================================================= */}
+              {lobbyStep === 3 && (
+                <section
+                  className={`rounded-3xl p-5 sm:p-7 space-y-6 ${
+                    hc ? 'game-panel-gold-dark text-white' : 'game-panel-gold text-slate-900'
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-sky-600 mb-1">
+                      Halaman 3 dari 4
+                    </p>
+                    <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+                      <MapPin className="w-7 h-7 text-sky-600" aria-hidden="true" />
+                      <span>Pilih Lokasi Lintasan 3D</span>
+                    </h1>
+                    <p className={`text-sm font-medium mt-1 ${hc ? 'text-slate-300' : 'text-slate-700'}`}>
+                      Pilih suasana dunia 3D untuk berlari melewati 8 gerbang soal dan menghindari rintangan!
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {LOCATION_OPTIONS.map((loc) => {
                       const active = selectedLocation === loc.id;
-                      const locGradients = [
-                        'from-emerald-500 to-teal-600',
-                        'from-indigo-500 to-blue-600',
-                        'from-amber-400 to-orange-500',
-                        'from-cyan-500 to-sky-600',
-                      ];
-                      const locGrad = locGradients[idx % locGradients.length];
+                      const imgSrc = LOCATION_MEDIA[loc.id];
                       return (
                         <button
                           key={loc.id}
@@ -741,258 +867,349 @@ export default function App() {
                             setSelectedLocation(loc.id);
                             triggerHaptic('tap', accessibility.vibrationEnabled);
                           }}
-                          className={`flex flex-col items-start p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-sm hover:-translate-y-0.5 ${
-                            hc
-                              ? active
-                                ? 'bg-amber-400 text-slate-950 border-amber-300'
-                                : 'bg-slate-950 text-white border-slate-700 hover:border-amber-400'
-                              : active
-                              ? `bg-gradient-to-br ${locGrad} text-white border-white/60 ring-4 ring-emerald-300/60 shadow-lg scale-[1.02]`
-                              : 'bg-white/90 text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/60'
+                          className={`relative group h-44 sm:h-52 rounded-2xl overflow-hidden text-left transition-all cursor-pointer border-[4px] ${
+                            active
+                              ? 'border-emerald-400 ring-4 ring-emerald-300/70 shadow-[0_8px_22px_rgba(16,185,129,0.45)] -translate-y-0.5'
+                              : 'border-white/90 hover:border-amber-300 shadow-lg hover:-translate-y-0.5'
                           }`}
                         >
-                          <span className="text-2xl mb-1.5" aria-hidden="true">
-                            {loc.emoji}
-                          </span>
-                          <span className="text-sm font-extrabold leading-tight">{loc.label}</span>
-                          <span className="text-xs opacity-85 mt-0.5 leading-snug">{loc.desc}</span>
+                          {imgSrc ? (
+                            <img
+                              src={imgSrc}
+                              alt={`Ilustrasi lokasi ${loc.label}`}
+                              referrerPolicy="no-referrer"
+                              className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                                loc.id === 'beach' ? 'scale-[1.06]' : ''
+                              }`}
+                            />
+                          ) : loc.id === 'city' ? (
+                            <CityRoadArtwork />
+                          ) : (
+                            <ForestTrackArtwork />
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
+                          {active && (
+                            <span className="absolute top-3 right-3 px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1 shadow">
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                              Dipilih
+                            </span>
+                          )}
+                          <div className="absolute bottom-3.5 left-4 right-4 text-white">
+                            <p className="font-display text-xl font-extrabold leading-tight drop-shadow-sm">
+                              {loc.label}
+                            </p>
+                            <p className="text-xs sm:text-sm font-medium text-white/90 leading-snug mt-0.5">
+                              {loc.desc}
+                            </p>
+                          </div>
                         </button>
                       );
                     })}
                   </div>
-                </div>
 
-                {/* 4 Play Actions: Same-Screen 2P / Create Online Room / Join Online Room / Solo */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Card 1: Same-Screen 2-Player Duel (Split-Screen) */}
-                  <div
-                    className={`rounded-xl border p-4 flex flex-col justify-between gap-4 ${
-                      hc ? 'bg-slate-950 border-amber-400' : 'bg-indigo-50 border-indigo-200'
-                    }`}
-                  >
-                    <div>
-                      <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                        <Gamepad2 className="w-5 h-5 text-indigo-600" aria-hidden="true" />
-                        <span>Duel 1 Layar (2 Pemain Langsung)</span>
-                      </h2>
-                      <p className="text-xs opacity-85 mt-1 leading-relaxed">
-                        Main berdua bersama teman di satu layar! Tiap pemain punya tombol Kiri/Kanan
-                        &amp; soal berbeda agar tidak menyontek. Hati-hati kulit pisang &amp; jebakan
-                        tikus!
-                      </p>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                        <span className="px-2 py-1 rounded-lg bg-sky-100 text-sky-900">
-                          P1: {avatar.displayName || 'Pelari 1'}
-                        </span>
-                        <span className="opacity-60">VS</span>
-                        <span className="px-2 py-1 rounded-lg bg-rose-100 text-rose-900">
-                          P2: {p2Avatar.displayName || 'Pelari 2'}
-                        </span>
-                      </div>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                     <button
                       type="button"
-                      onClick={handleStartLocal2P}
-                      disabled={busyAction}
-                      className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-sm cursor-pointer transition-colors"
+                      onClick={() => goToStep(2)}
+                      className="btn-3d-blue inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-extrabold text-sm cursor-pointer"
                     >
-                      Mulai Duel 1 Layar (2 Pemain)
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      <span>Kembali: Materi</span>
                     </button>
-                  </div>
 
-                  {/* Card 2: Create Online 2-Player Room */}
-                  <div
-                    className={`rounded-xl border p-4 flex flex-col justify-between gap-4 ${
-                      hc ? 'bg-slate-950 border-slate-700' : 'bg-sky-50 border-sky-200'
-                    }`}
-                  >
-                    <div>
-                      <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                        <PlusCircle className="w-5 h-5 text-sky-600" aria-hidden="true" />
-                        <span>Buat Ruang Duel Online (Maks. 4 Pemain)</span>
-                      </h2>
-                      <p className="text-xs opacity-80 mt-1 leading-relaxed">
-                        Dapatkan kode ruang unik untuk beradu cepat menjawab 8 soal berbeda bersama
-                        teman dari perangkat berbeda secara real-time.
-                      </p>
-                    </div>
                     <button
                       type="button"
-                      onClick={handleCreateRoom}
-                      disabled={busyAction}
-                      className="w-full py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-sm cursor-pointer transition-colors"
+                      onClick={() => goToStep(4)}
+                      className="btn-3d-gold inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm sm:text-base cursor-pointer"
                     >
-                      {busyAction ? 'Membuat Ruang...' : 'Buat Ruang Duel Online'}
+                      <span>Lanjut ke Mulai Lomba</span>
+                      <ArrowRight className="w-5 h-5" aria-hidden="true" />
                     </button>
                   </div>
-
-                  {/* Card 3: Join Online 2-Player Room */}
-                  <div
-                    className={`rounded-xl border p-4 flex flex-col justify-between gap-4 ${
-                      hc ? 'bg-slate-950 border-slate-700' : 'bg-emerald-50 border-emerald-200'
-                    }`}
-                  >
-                    <div>
-                      <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                        <Users className="w-5 h-5 text-emerald-600" aria-hidden="true" />
-                        <span>Gabung Ruang Teman Online</span>
-                      </h2>
-                      <p className="text-xs opacity-80 mt-1">
-                        Masukkan kode ruang dari temanmu atau klik ruang yang sedang menunggu.
-                      </p>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={joinCode}
-                          maxLength={10}
-                          onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                          placeholder="Kode (mis: A7K2P)"
-                          aria-label="Masukkan kode ruang lomba"
-                          className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl border font-mono-num font-bold text-sm uppercase ${
-                            hc
-                              ? 'bg-slate-900 text-white border-amber-400'
-                              : 'bg-white text-slate-900 border-slate-300'
-                          }`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleJoinRoom()}
-                          disabled={busyAction}
-                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          Gabung
-                        </button>
-                      </div>
-
-                      {waitingRooms.length > 0 && (
-                        <div className="space-y-1.5 pt-1">
-                          <p className="text-xs font-semibold opacity-75">Ruang Terbuka:</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {waitingRooms.slice(0, 3).map((r) => (
-                              <button
-                                key={r.roomCode}
-                                type="button"
-                                onClick={() => handleJoinRoom(r.roomCode)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-slate-900 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
-                              >
-                                <span className="font-mono-num text-emerald-700">
-                                  {r.roomCode}
-                                </span>
-                                <span className="opacity-60">·</span>
-                                <span className="truncate max-w-[90px]">{r.hostName}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Card 4: Solo Practice Mode */}
-                  <div
-                    className={`rounded-xl border p-4 flex flex-col justify-between gap-4 ${
-                      hc ? 'bg-slate-950 border-slate-700' : 'bg-amber-50 border-amber-200'
-                    }`}
-                  >
-                    <div>
-                      <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                        <Play className="w-5 h-5 text-amber-600" aria-hidden="true" />
-                        <span>Latihan Mandiri (1 Pemain)</span>
-                      </h2>
-                      <p className="text-xs opacity-80 mt-1 leading-relaxed">
-                        Berlatih lari 3D melewati 8 gerbang soal, hindari kulit pisang &amp; jebakan
-                        tikus, kumpulkan koin, dan catat rekor waktumu di Papan Skor!
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleStartSolo}
-                      disabled={busyAction}
-                      className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm cursor-pointer transition-colors"
-                    >
-                      Mulai Lari Latihan
-                    </button>
-                  </div>
-                </div>
-              </section>
-              </>
+                </section>
               )}
 
-              {/* 3D Character Customization Studio (P1 & P2 Switcher) */}
-              {lobbyTab === 'character' && (
-              <div id="kustomisasi" className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div
-                    role="tablist"
-                    aria-label="Pilih pemain yang dikustomisasi"
-                    className={`inline-flex rounded-xl border p-1 gap-1 ${
-                      hc ? 'bg-slate-900 border-amber-400' : 'bg-white border-slate-200'
-                    }`}
-                  >
+              {/* ================================================================= */}
+              {/* PAGE 4: PILIH MODE MAIN (ONLINE 4P / DUEL 1 LAYAR / LATIHAN)      */}
+              {/* ================================================================= */}
+              {lobbyStep === 4 && (
+                <section
+                  className={`rounded-3xl p-5 sm:p-7 space-y-5 ${
+                    hc ? 'game-panel-gold-dark text-white' : 'game-panel-gold text-slate-900'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-sky-600 mb-1">
+                        Halaman 4 dari 4 · Siap Berlari!
+                      </p>
+                      <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+                        <Sparkles className="w-7 h-7 text-amber-500" aria-hidden="true" />
+                        <span>Pilih Mode Bermain &amp; Latihan</span>
+                      </h1>
+                    </div>
+
+                    {/* Compact Runner Stats Strip (no leaderboard shown before race!) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs font-extrabold">
+                        <StatIcon kind="trophy" />
+                        <span className="font-mono-num">{profile?.totalWins ?? 0} Menang</span>
+                      </div>
+                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-xs font-extrabold">
+                        <StatIcon kind="flag" />
+                        <span className="font-mono-num">{profile?.gamesPlayed ?? 0} Lomba</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Chosen Setup Summary Chips (click to jump back) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={editingPlayer === 1}
-                      onClick={() => {
-                        setEditingPlayer(1);
-                        triggerHaptic('tap', accessibility.vibrationEnabled);
-                      }}
-                      className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-                        editingPlayer === 1
-                          ? 'bg-sky-600 text-white'
-                          : hc
-                          ? 'text-slate-200 hover:bg-slate-800'
-                          : 'text-slate-700 hover:bg-slate-100'
+                      onClick={() => goToStep(1)}
+                      className={`p-3 rounded-2xl border-2 flex items-center gap-3 text-left cursor-pointer transition-colors ${
+                        hc
+                          ? 'bg-slate-900 border-slate-700 hover:border-amber-400'
+                          : 'bg-white/90 border-sky-200 hover:border-sky-400'
                       }`}
                     >
-                      Pemain 1 ({avatar.displayName || 'Pelari 1'})
+                      <CharacterIcon type={avatar.characterType} />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold opacity-65">Karakter (Ubah)</p>
+                        <p className="text-sm font-extrabold truncate">
+                          {avatar.displayName || 'Pelari 1'}
+                        </p>
+                      </div>
                     </button>
+
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={editingPlayer === 2}
-                      onClick={() => {
-                        setEditingPlayer(2);
-                        triggerHaptic('tap', accessibility.vibrationEnabled);
-                      }}
-                      className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-                        editingPlayer === 2
-                          ? 'bg-rose-600 text-white'
-                          : hc
-                          ? 'text-slate-200 hover:bg-slate-800'
-                          : 'text-slate-700 hover:bg-slate-100'
+                      onClick={() => goToStep(2)}
+                      className={`p-3 rounded-2xl border-2 flex items-center gap-3 text-left cursor-pointer transition-colors ${
+                        hc
+                          ? 'bg-slate-900 border-slate-700 hover:border-amber-400'
+                          : 'bg-white/90 border-sky-200 hover:border-sky-400'
                       }`}
                     >
-                      Pemain 2 ({p2Avatar.displayName || 'Pelari 2'} · Duel 1 Layar)
+                      <SubjectIcon id={selectedSubject} />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold opacity-65">Materi (Ubah)</p>
+                        <p className="text-sm font-extrabold truncate">
+                          {selectedSubjectMeta.label}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      className={`p-3 rounded-2xl border-2 flex items-center gap-3 text-left cursor-pointer transition-colors ${
+                        hc
+                          ? 'bg-slate-900 border-slate-700 hover:border-amber-400'
+                          : 'bg-white/90 border-sky-200 hover:border-sky-400'
+                      }`}
+                    >
+                      <span className="text-2xl shrink-0" aria-hidden="true">
+                        {selectedLocationMeta.emoji}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold opacity-65">Lintasan (Ubah)</p>
+                        <p className="text-sm font-extrabold truncate">
+                          {selectedLocationMeta.label}
+                        </p>
+                      </div>
                     </button>
                   </div>
-                  <p className="text-xs opacity-75">
-                    {editingPlayer === 1
-                      ? 'Tampilan Pemain 1 tersimpan ke profil Google.'
-                      : 'Tampilan Pemain 2 dipakai saat bermain Duel 1 Layar.'}
-                  </p>
-                </div>
 
-                <CustomizationStudio
-                  avatar={editingPlayer === 1 ? avatar : p2Avatar}
-                  onChange={editingPlayer === 1 ? setAvatar : setP2Avatar}
-                  onSaveProfile={editingPlayer === 1 ? handleSaveAvatar : undefined}
-                  saving={savingAvatar}
-                  savedToast={savedToast}
-                  accessibility={accessibility}
-                />
-              </div>
+                  {/* 4 Play Mode Cards (Online 4P Host, Join Online 4P, Local 2P, Solo Practice) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {/* Create Online 4-Player Room */}
+                    <div
+                      className={`rounded-2xl border-2 p-4 flex flex-col justify-between gap-3.5 ${
+                        hc
+                          ? 'bg-slate-900 border-sky-500'
+                          : 'bg-white/92 border-sky-300 shadow-sm'
+                      }`}
+                    >
+                      <div>
+                        <h2 className="font-display text-lg font-extrabold flex items-center gap-2">
+                          <PlusCircle className="w-5 h-5 text-sky-600" aria-hidden="true" />
+                          <span>Buat Ruang Online (Maks. 4 Pemain)</span>
+                        </h2>
+                        <p className="text-xs font-medium opacity-85 mt-1 leading-relaxed">
+                          Bagikan kode ruang untuk balapan langsung hingga 4 teman dari perangkat berbeda secara real-time dengan soal berbeda!
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCreateRoom}
+                        disabled={busyAction}
+                        className="btn-3d-blue w-full py-3 px-4 rounded-xl font-extrabold text-sm cursor-pointer disabled:opacity-60"
+                      >
+                        {busyAction ? 'Membuat Ruang...' : 'Buat Ruang Online 4 Pemain'}
+                      </button>
+                    </div>
+
+                    {/* Join Online Room */}
+                    <div
+                      className={`rounded-2xl border-2 p-4 flex flex-col justify-between gap-3 ${
+                        hc
+                          ? 'bg-slate-900 border-emerald-500'
+                          : 'bg-white/92 border-emerald-300 shadow-sm'
+                      }`}
+                    >
+                      <div>
+                        <h2 className="font-display text-lg font-extrabold flex items-center gap-2">
+                          <Users className="w-5 h-5 text-emerald-600" aria-hidden="true" />
+                          <span>Gabung Ruang Teman Online</span>
+                        </h2>
+                        <p className="text-xs font-medium opacity-85 mt-1">
+                          Masukkan kode ruang dari temanmu atau klik ruang yang masih tersedia (maks. 4 pemain).
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={joinCode}
+                            maxLength={10}
+                            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                            placeholder="Kode (mis: A7K2P)"
+                            aria-label="Masukkan kode ruang lomba"
+                            className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl border-2 font-mono-num font-bold text-sm uppercase focus:outline-none focus:ring-2 focus:ring-emerald-400 ${
+                              hc
+                                ? 'bg-slate-950 text-white border-amber-400'
+                                : 'bg-white text-slate-900 border-emerald-300'
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleJoinRoom()}
+                            disabled={busyAction}
+                            className="btn-3d-green px-5 py-2.5 rounded-xl font-extrabold text-sm whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            Gabung
+                          </button>
+                        </div>
+
+                        {waitingRooms.length > 0 && (
+                          <div className="space-y-1 pt-0.5">
+                            <p className="text-xs font-bold opacity-75">Ruang Terbuka:</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {waitingRooms.slice(0, 4).map((r) => {
+                                const count = Array.isArray(r.playerUids)
+                                  ? r.playerUids.length
+                                  : r.guestUid
+                                  ? 2
+                                  : 1;
+                                return (
+                                  <button
+                                    key={r.roomCode}
+                                    type="button"
+                                    onClick={() => handleJoinRoom(r.roomCode)}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-slate-900 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
+                                  >
+                                    <span className="font-mono-num text-emerald-700">
+                                      {r.roomCode}
+                                    </span>
+                                    <span className="opacity-50">·</span>
+                                    <span className="truncate max-w-[80px]">{r.hostName}</span>
+                                    <span className="font-mono-num text-[11px] bg-emerald-600 text-white px-1.5 py-0.5 rounded">
+                                      {count}/4
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Same-Screen 2-Player Duel */}
+                    <div
+                      className={`rounded-2xl border-2 p-4 flex flex-col justify-between gap-3.5 ${
+                        hc
+                          ? 'bg-slate-900 border-amber-400'
+                          : 'bg-white/92 border-amber-300 shadow-sm'
+                      }`}
+                    >
+                      <div>
+                        <h2 className="font-display text-lg font-extrabold flex items-center gap-2">
+                          <Gamepad2 className="w-5 h-5 text-amber-600" aria-hidden="true" />
+                          <span>Duel 1 Layar (2 Pemain)</span>
+                        </h2>
+                        <p className="text-xs font-medium opacity-85 mt-1 leading-relaxed">
+                          Main berdua bersama teman di satu layar dengan tombol Kiri/Kanan &amp; soal berbeda.
+                        </p>
+                        <p className={`text-xs font-bold mt-2 ${hc ? 'text-slate-200' : 'text-slate-700'}`}>
+                          <span className={hc ? 'text-sky-300' : 'text-sky-700'}>
+                            P1: {avatar.displayName || 'Pelari 1'}
+                          </span>
+                          <span className="mx-2 opacity-50">vs</span>
+                          <span className={hc ? 'text-rose-300' : 'text-rose-700'}>
+                            P2: {p2Avatar.displayName || 'Pelari 2'}
+                          </span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleStartLocal2P}
+                        disabled={busyAction}
+                        className="btn-3d-gold w-full py-3 px-4 rounded-xl font-extrabold text-sm cursor-pointer disabled:opacity-60"
+                      >
+                        Mulai Duel 1 Layar (2 Pemain)
+                      </button>
+                    </div>
+
+                    {/* Solo Practice (on the final page right before starting!) */}
+                    <div
+                      className={`rounded-2xl border-2 p-4 flex flex-col justify-between gap-3.5 ${
+                        hc
+                          ? 'bg-slate-900 border-indigo-400'
+                          : 'bg-white/92 border-indigo-200 shadow-sm'
+                      }`}
+                    >
+                      <div>
+                        <h2 className="font-display text-lg font-extrabold flex items-center gap-2">
+                          <Play className="w-5 h-5 text-indigo-600" aria-hidden="true" />
+                          <span>Latihan Mandiri (1 Pemain)</span>
+                        </h2>
+                        <p className="text-xs font-medium opacity-85 mt-1 leading-relaxed">
+                          Berlatih melewati 8 gerbang soal sendiri sebelum lomba bersama teman. Papan Skor akan muncul setelah kamu mencapai garis finis!
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleStartSolo}
+                        disabled={busyAction}
+                        className="btn-3d-indigo w-full py-3 px-4 rounded-xl font-extrabold text-sm cursor-pointer disabled:opacity-60"
+                      >
+                        Mulai Lari Latihan Mandiri
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-start pt-1">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      className="btn-3d-blue inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-extrabold text-sm cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      <span>Kembali: Lintasan</span>
+                    </button>
+                  </div>
+                </section>
               )}
             </>
           )}
         </main>
       )}
 
-      {/* Competitive Leaderboard Modal */}
-      {user && (
+      {/* Leaderboard Modal (Only accessible AFTER finishing a race!) */}
+      {user && activeRace && (
         <LeaderboardModal
           open={showLeaderboard}
           onClose={() => setShowLeaderboard(false)}
