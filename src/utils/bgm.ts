@@ -1,8 +1,8 @@
 export type BgmTrack = 'menu' | 'game';
 
 const TRACK_URLS: Record<BgmTrack, string> = {
-  menu: '/audio/bgm-menu.mp3',
-  game: '/audio/bgm-game.mp3',
+  menu: '/audio/bgm-game.mp3',
+  game: '/audio/bgm-menu.mp3',
 };
 
 const DEFAULT_VOLUME = 0.35;
