@@ -55,6 +55,7 @@ import {
 } from './types/game';
 import { triggerHaptic } from './utils/haptics';
 import { unlockAudio } from './utils/soundEffects';
+import { setBgmTrack } from './utils/bgm';
 
 const DEFAULT_P2_AVATAR: AvatarConfig = {
   displayName: 'Pelari 2',
@@ -151,6 +152,11 @@ export default function App() {
     vibrationEnabled: true,
     soundEnabled: true,
   });
+
+  // Switch background music between menu/lobby and active race
+  useEffect(() => {
+    setBgmTrack(activeRace ? 'game' : 'menu', accessibility.soundEnabled);
+  }, [activeRace, accessibility.soundEnabled]);
 
   // Listen to Firebase Auth state
   useEffect(() => {
